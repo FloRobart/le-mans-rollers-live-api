@@ -1,0 +1,7 @@
+{
+    "all_results --> used": "https://my4.raceresult.com/409130/results/list?key=9dfac884de76748ad7dd0b008f689409&listname=01%20-%20chrono%2024H%7CClassement%20G%C3%A9n%C3%A9ral",
+    "one_results --> useless": "https://my4.raceresult.com/409130/results/list?key=9dfac884de76748ad7dd0b008f689409&listname=01%20-%20chrono%2024H%7CClassement%20G%C3%A9n%C3%A9ral&r=pid&pid=${PID}",
+
+    "all_results_Laps": "https://my4.raceresult.com/409130/details1/list?key=9dfac884de76748ad7dd0b008f689409&fav=&listname=01%20-%20chrono%2024H%7CD%C3%A9tails%20des%20tours",
+    "one_results_Laps": "https://my4.raceresult.com/409130/details1/list?key=9dfac884de76748ad7dd0b008f689409&fav=&listname=01%20-%20chrono%2024H%7CD%C3%A9tails%20des%20tours&r=pid&pid=${PID}"
+}

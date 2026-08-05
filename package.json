@@ -1,0 +1,60 @@
+{
+  "name": "Le Mans Rollers live API",
+  "version": "1.0.0",
+  "description": "API for the 24h rollers result",
+  "main": "src/server.ts",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node' src/server.ts",
+    "dev-docker": "docker compose -f docker-compose.dev.yml up --build",
+    "clean": "rm -rf dist",
+    "clean-docker": "docker compose -f docker-compose.dev.yml down --volumes --rmi all",
+    "test": "jest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FloRobart/Le_mans_roller_live_api.git"
+  },
+  "author": "FloRobart",
+  "license": "GNU GPL-3.0",
+  "bugs": {
+    "url": "https://github.com/FloRobart/Le_mans_roller_live_api/issues"
+  },
+  "homepage": "https://github.com/FloRobart/Le_mans_roller_live_api#readme",
+  "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/jest": "30.0.0",
+    "@types/morgan": "1.9.10",
+    "@types/ms": "2.1.0",
+    "@types/node": "26.1.2",
+    "@types/node-cron": "3.0.11",
+    "@types/pg": "8.20.3",
+    "jest": "30.4.2",
+    "nodemon": "3.1.14",
+    "ts-jest": "29.4.12",
+    "ts-node": "10.9.2",
+    "typescript": "6.0.3",
+    "swagger-jsdoc": "6.3.0",
+    "swagger-ui-express": "5.0.1"
+  },
+  "dependencies": {
+    "argon2": "0.45.1",
+    "axios": "1.19.0",
+    "cors": "2.8.6",
+    "date-fns": "4.4.0",
+    "dotenv": "17.4.2",
+    "express": "5.2.1",
+    "express-rate-limit": "8.6.1",
+    "helmet": "8.3.0",
+    "morgan": "1.11.0",
+    "ms": "2.1.3",
+    "node-cron": "4.6.0",
+    "path": "0.12.7",
+    "pg": "8.22.0",
+    "strftime": "0.10.3",
+    "tiny-levenshtein": "^1.1.0",
+    "zod": "4.4.3"
+  }
+}

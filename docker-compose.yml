@@ -1,0 +1,29 @@
+services:
+  le_mans_roller_live_api:
+    image: florobart/le_mans_roller_live_api:latest
+    working_dir: /app
+    restart: always
+    env_file: .env
+    networks:
+      - le_mans_roller_live_api-net
+    ports:
+      - ${APP_PORT:-}:80
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    user: "1800:1800"
+    tmpfs:
+      - /tmp:exec,nosuid,nodev
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://le_mans_roller_live_api:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  le_mans_roller_live_api-net:
+    driver: bridge
