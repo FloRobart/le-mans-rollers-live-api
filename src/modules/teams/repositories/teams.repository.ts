@@ -1,41 +1,41 @@
-import type { team, teamsFilter, teamsPagination, teamsSearch, teamWithLaps } from "../teams.types";
+import type { teamsSnapshot } from "../teams.types";
+
+import AppConfig, { type DataProvider } from "../../../config/AppConfig";
+import { TeamsMockRepository } from "./teams.mock.repository";
+import { TeamsRaceresultRepository } from "./teams.raceresult.repository";
+import { TeamsReplayRepository } from "./teams.replay.repository";
+
+
 
 /**
- * Repository interface for managing team data.
+ * Repository interface for accessing the timing data of the event.
+ *
+ * Every timing data source (RaceResult, mock files, ...) implements this interface,
+ * so that the rest of the application does not depend on where the data comes from.
  */
 export interface TeamsRepository {
     /**
-     * Retrieves a list of teams based on the provided filter, search, and pagination criteria.
-     * @param teamsFilter
-     * @param teamsSearch
-     * @param teamsPagination
-     * @returns A promise that resolves to an array of teams matching the specified criteria.
+     * Retrieves the current state of the event: its races, the ranking of every team and their laps.
+     *
+     * The same object reference is returned as long as the data did not change,
+     * which lets callers cache what they compute from it.
+     * @returns A promise that resolves to the current snapshot of the event.
+     * @throws AppError with status 503 when the timing data is unavailable.
      */
-    selectTeams(
-        teamsFilter: teamsFilter,
-        teamsSearch: teamsSearch,
-        teamsPagination: teamsPagination,
-    ): Promise<team[]>;
+    selectSnapshot(): Promise<teamsSnapshot>;
+}
 
-    /**
-     * Retrieves the count of teams based on the provided filter, search, and pagination criteria.
-     * @param teamsFilter
-     * @param teamsSearch
-     * @param teamsPagination
-     * @returns A promise that resolves to the count of teams matching the specified criteria.
-     */
-    selectTeamsCount(teamsFilter: teamsFilter, teamsSearch: teamsSearch): Promise<number>;
+/**
+ * Builds the repository matching the timing data source selected in the configuration.
+ * @param dataProvider The timing data source to use.
+ * @returns The repository reading the timing data from this source.
+ */
+export function createTeamsRepository(dataProvider: DataProvider = AppConfig.data_provider): TeamsRepository {
+    const repositoryBuilders: { [provider in DataProvider]: () => TeamsRepository } = {
+        mock: () => new TeamsMockRepository(),
+        replay: () => new TeamsReplayRepository(),
+        raceresult: () => new TeamsRaceresultRepository(),
+    };
 
-    /**
-     * Retrieves a list of teams along with their laps based on the provided filter, search, and pagination criteria.
-     * @param teamsFilter
-     * @param teamsSearch
-     * @param teamsPagination
-     * @returns A promise that resolves to an array of teams with their laps matching the specified criteria.
-     */
-    selectTeamsLaps(
-        teamsFilter: teamsFilter,
-        teamsSearch: teamsSearch,
-        teamsPagination: teamsPagination,
-    ): Promise<teamWithLaps[]>;
+    return repositoryBuilders[dataProvider]();
 }

@@ -2,11 +2,15 @@ import AppConfig from '../../config/AppConfig';
 
 
 
-const errorMessage   = ` [❌] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
-const warningMessage = ` [⚠️] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
-const successMessage = ` [✅] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
-const infoMessage    = ` [❕] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
-const debugMessage   = ` [🐛] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
+/**
+ * Builds the beginning of a log line.
+ * @param icon The icon telling the level of the log.
+ * @returns The prefix of the log line, dated at the moment it is logged.
+ */
+function buildPrefix(icon: string): string {
+    /* The date is read at each call: computed once, every line would carry the time the server started */
+    return ` [${icon}] ${AppConfig.app_name} - ${new Date().toISOString()} |`;
+}
 
 
 
@@ -23,7 +27,7 @@ const debugMessage   = ` [🐛] ${AppConfig.app_name} - ${new Date().toISOString
  */
 export function error(...args: any[]) {
     if (!AppConfig.app_env.includes('silent')) {
-        console.error(errorMessage, ...args);
+        console.error(buildPrefix('❌'), ...args);
     }
 }
 
@@ -40,7 +44,7 @@ export function error(...args: any[]) {
  */
 export function warning(...args: any[]) {
     if (!AppConfig.app_env.includes('silent')) {
-        console.warn(warningMessage, ...args);
+        console.warn(buildPrefix('⚠️'), ...args);
     }
 }
 
@@ -57,7 +61,7 @@ export function warning(...args: any[]) {
  */
 export function success(...args: any[]) {
     if (!AppConfig.app_env.includes('silent')) {
-        console.log(successMessage, ...args);
+        console.log(buildPrefix('✅'), ...args);
     }
 }
 
@@ -74,7 +78,7 @@ export function success(...args: any[]) {
  */
 export function info(...args: any[]) {
     if (!AppConfig.app_env.includes('silent')) {
-        console.info(infoMessage, ...args);
+        console.info(buildPrefix('❕'), ...args);
     }
 }
 
@@ -91,6 +95,6 @@ export function info(...args: any[]) {
  */
 export function debug(...args: any[]) {
     if (!AppConfig.app_env.includes('silent') && AppConfig.app_env.includes('dev')) {
-        console.debug(debugMessage, ...args);
+        console.debug(buildPrefix('🐛'), ...args);
     }
 }

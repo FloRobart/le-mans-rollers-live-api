@@ -1,6 +1,11 @@
 import { Router } from "express";
 import * as Controller from "./teams.controller";
-import { teamsFilterExternalSchema, teamsPaginationExternalSchema, teamsSearchExternalSchema } from "./schemas/teams.external.schema";
+import {
+    teamDossardExternalSchema,
+    teamsFilterExternalSchema,
+    teamsPaginationExternalSchema,
+    teamsSearchExternalSchema,
+} from "./schemas/teams.external.schema";
 import { requestValidator } from "../../core/middlewares/requestValidator.middleware";
 
 const router = Router();
@@ -11,80 +16,39 @@ const router = Router();
  *   get:
  *     tags:
  *       - Teams
- *     summary: Retrieve a list of teams
- *     description: Retrieve a list of teams.
+ *     summary: Retrieve the ranking
+ *     description: Retrieve the teams matching the criteria, in the order of the ranking. The laps are not included.
  *     parameters:
- *       - in: query
- *         name: dossard
- *         schema:
- *           type: string
- *         description: Filter results by dossard.
- *       - in: query
- *         name: teamName
- *         schema:
- *           type: string
- *         description: Filter results by team name.
- *       - in: query
- *         name: nationality
- *         schema:
- *           type: string
- *         description: Filter results by nationality.
- *       - in: query
- *         name: minDistance
- *         schema:
- *           type: number
- *         description: Filter results by minimum distance.
- *       - in: query
- *         name: minAverageSpeed
- *         schema:
- *           type: number
- *         description: Filter results by minimum average speed.
- *       - in: query
- *         name: category
- *         schema:
- *           type: string
- *         description: Filter results by category.
- *       - in: query
- *         name: minLapsCount
- *         schema:
- *           type: number
- *         description: Filter results by minimum laps count.
- *       - in: query
- *         name: search
- *         schema:
- *           type: string
- *         description: Search results by team name or nationality.
- *       - in: query
- *         name: page
- *         schema:
- *           type: number
- *         description: The page number for pagination.
- *       - in: query
- *         name: limit
- *         schema:
- *           type: number
- *         description: The number of results per page for pagination.
+ *       - $ref: '#/components/parameters/TeamsDossard'
+ *       - $ref: '#/components/parameters/TeamsTeamName'
+ *       - $ref: '#/components/parameters/TeamsNationality'
+ *       - $ref: '#/components/parameters/TeamsRace'
+ *       - $ref: '#/components/parameters/TeamsCategory'
+ *       - $ref: '#/components/parameters/TeamsMinDistance'
+ *       - $ref: '#/components/parameters/TeamsMinAverageSpeed'
+ *       - $ref: '#/components/parameters/TeamsMinLapsCount'
+ *       - $ref: '#/components/parameters/TeamsSearch'
+ *       - $ref: '#/components/parameters/TeamsPage'
+ *       - $ref: '#/components/parameters/TeamsLimit'
  *     responses:
  *       200:
- *         description: A list of teams
+ *         description: The requested page of teams.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Teams'
- *       204:
- *         description: No content. No teams found.
- *       401:
- *         description: Unauthorized access.
+ *               $ref: '#/components/schemas/TeamsWithPagination'
+ *       400:
+ *         description: Invalid criteria.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error401'
- *       500:
- *         description: Internal server error. Please create an issue on Github
+ *               $ref: '#/components/schemas/error400'
+ *       503:
+ *         description: The timing data is temporarily unavailable.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error500'
+ *               $ref: '#/components/schemas/error503'
  */
 router.get(
     "/",
@@ -100,89 +64,44 @@ router.get(
  *   get:
  *     tags:
  *       - Teams
- *     summary: Retrieve the count of teams
- *     description: Retrieve the count of teams matching the specified criteria.
+ *     summary: Count the teams
+ *     description: Retrieve the count of teams matching the criteria.
  *     parameters:
- *       - in: query
- *         name: dossard
- *         schema:
- *           type: string
- *         description: Filter results by dossard.
- *       - in: query
- *         name: teamName
- *         schema:
- *           type: string
- *         description: Filter results by team name.
- *       - in: query
- *         name: nationality
- *         schema:
- *           type: string
- *         description: Filter results by nationality.
- *       - in: query
- *         name: minDistance
- *         schema:
- *           type: number
- *         description: Filter results by minimum distance.
- *       - in: query
- *         name: minAverageSpeed
- *         schema:
- *           type: number
- *         description: Filter results by minimum average speed.
- *       - in: query
- *         name: category
- *         schema:
- *           type: string
- *         description: Filter results by category.
- *       - in: query
- *         name: minLapsCount
- *         schema:
- *           type: number
- *         description: Filter results by minimum laps count.
- *       - in: query
- *         name: search
- *         schema:
- *           type: string
- *         description: Search results by team name or nationality.
- *       - in: query
- *         name: page
- *         schema:
- *           type: number
- *         description: The page number for pagination.
- *       - in: query
- *         name: limit
- *         schema:
- *           type: number
- *         description: The number of results per page for pagination.
+ *       - $ref: '#/components/parameters/TeamsDossard'
+ *       - $ref: '#/components/parameters/TeamsTeamName'
+ *       - $ref: '#/components/parameters/TeamsNationality'
+ *       - $ref: '#/components/parameters/TeamsRace'
+ *       - $ref: '#/components/parameters/TeamsCategory'
+ *       - $ref: '#/components/parameters/TeamsMinDistance'
+ *       - $ref: '#/components/parameters/TeamsMinAverageSpeed'
+ *       - $ref: '#/components/parameters/TeamsMinLapsCount'
+ *       - $ref: '#/components/parameters/TeamsSearch'
  *     responses:
  *       200:
- *         description: A list of teams
+ *         description: The count of teams matching the criteria.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Teams'
- *       204:
- *         description: No content. No teams found.
- *       401:
- *         description: Unauthorized access.
+ *               $ref: '#/components/schemas/TeamsCount'
+ *       400:
+ *         description: Invalid criteria.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error401'
- *       500:
- *         description: Internal server error. Please create an issue on Github
+ *               $ref: '#/components/schemas/error400'
+ *       503:
+ *         description: The timing data is temporarily unavailable.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error500'
+ *               $ref: '#/components/schemas/error503'
  */
 router.get(
     "/count",
     requestValidator(teamsFilterExternalSchema),
     requestValidator(teamsSearchExternalSchema),
-    requestValidator(teamsPaginationExternalSchema),
     Controller.selectTeamsCount,
 );
-
 
 /**
  * @swagger
@@ -190,80 +109,41 @@ router.get(
  *   get:
  *     tags:
  *       - Teams
- *     summary: Retrieve the count of teams
- *     description: Retrieve the count of teams matching the specified criteria.
+ *     summary: Retrieve the ranking with the laps
+ *     description: >
+ *       Retrieve the teams matching the criteria with all their laps.
+ *       The response is heavy: prefer `/teams/{dossard}` to follow a single team.
  *     parameters:
- *       - in: query
- *         name: dossard
- *         schema:
- *           type: string
- *         description: Filter results by dossard.
- *       - in: query
- *         name: teamName
- *         schema:
- *           type: string
- *         description: Filter results by team name.
- *       - in: query
- *         name: nationality
- *         schema:
- *           type: string
- *         description: Filter results by nationality.
- *       - in: query
- *         name: minDistance
- *         schema:
- *           type: number
- *         description: Filter results by minimum distance.
- *       - in: query
- *         name: minAverageSpeed
- *         schema:
- *           type: number
- *         description: Filter results by minimum average speed.
- *       - in: query
- *         name: category
- *         schema:
- *           type: string
- *         description: Filter results by category.
- *       - in: query
- *         name: minLapsCount
- *         schema:
- *           type: number
- *         description: Filter results by minimum laps count.
- *       - in: query
- *         name: search
- *         schema:
- *           type: string
- *         description: Search results by team name or nationality.
- *       - in: query
- *         name: page
- *         schema:
- *           type: number
- *         description: The page number for pagination.
- *       - in: query
- *         name: limit
- *         schema:
- *           type: number
- *         description: The number of results per page for pagination.
+ *       - $ref: '#/components/parameters/TeamsDossard'
+ *       - $ref: '#/components/parameters/TeamsTeamName'
+ *       - $ref: '#/components/parameters/TeamsNationality'
+ *       - $ref: '#/components/parameters/TeamsRace'
+ *       - $ref: '#/components/parameters/TeamsCategory'
+ *       - $ref: '#/components/parameters/TeamsMinDistance'
+ *       - $ref: '#/components/parameters/TeamsMinAverageSpeed'
+ *       - $ref: '#/components/parameters/TeamsMinLapsCount'
+ *       - $ref: '#/components/parameters/TeamsSearch'
+ *       - $ref: '#/components/parameters/TeamsPage'
+ *       - $ref: '#/components/parameters/TeamsLimit'
  *     responses:
  *       200:
- *         description: A list of teams
+ *         description: The requested page of teams with their laps.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Teams'
- *       204:
- *         description: No content. No teams found.
- *       401:
- *         description: Unauthorized access.
+ *               $ref: '#/components/schemas/TeamsWithLapsWithPagination'
+ *       400:
+ *         description: Invalid criteria.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error401'
- *       500:
- *         description: Internal server error. Please create an issue on Github
+ *               $ref: '#/components/schemas/error400'
+ *       503:
+ *         description: The timing data is temporarily unavailable.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/error500'
+ *               $ref: '#/components/schemas/error503'
  */
 router.get(
     "/laps",
@@ -271,6 +151,47 @@ router.get(
     requestValidator(teamsSearchExternalSchema),
     requestValidator(teamsPaginationExternalSchema),
     Controller.selectTeamsLaps,
+);
+
+/**
+ * @swagger
+ * /teams/{dossard}:
+ *   get:
+ *     tags:
+ *       - Teams
+ *     summary: Retrieve a team
+ *     description: Retrieve a single team with all its laps.
+ *     parameters:
+ *       - in: path
+ *         name: dossard
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The dossard of the team.
+ *     responses:
+ *       200:
+ *         description: The team with its laps.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TeamWithLaps'
+ *       404:
+ *         description: No team wears this dossard.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error404'
+ *       503:
+ *         description: The timing data is temporarily unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error503'
+ */
+router.get(
+    "/:dossard",
+    requestValidator(teamDossardExternalSchema),
+    Controller.selectTeamByDossard,
 );
 
 export default router;

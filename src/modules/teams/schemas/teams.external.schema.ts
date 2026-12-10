@@ -1,6 +1,13 @@
 import { z } from "zod";
 import * as internalSchemas from "./teams.internal.schema";
-import { lapSchema, teamSchema, teamsWithPaginationSchema, teamWithLapsSchema, teamWithLapsWithPaginationSchema } from "./teams.internal.schema";
+
+
+
+/* Page size applied when the client does not ask for a specific one */
+const DEFAULT_PAGE_LIMIT = internalSchemas.MAXIMUM_PAGE_LIMIT;
+
+/* Dates are exchanged as ISO 8601 strings in UTC: "2026-06-28T10:05:48.210Z" */
+const isoDateSchema = z.iso.datetime();
 
 /*==========*/
 /* External */
@@ -9,107 +16,76 @@ import { lapSchema, teamSchema, teamsWithPaginationSchema, teamWithLapsSchema, t
 /* Query */
 /*-------*/
 /**
- * Zod schema for validating the external filter structure of results data.
- *
- * Results data is represented a team's performance in a race
+ * Zod schema for validating the external filter structure of teams.
  */
 export const teamsFilterExternalSchema = z
     .object({
-        dossard: internalSchemas.teamsFilterSchema.unwrap().shape.dossard.optional(),
-        teamName: internalSchemas.teamsFilterSchema.unwrap().shape.teamName.optional(),
-        nationality: internalSchemas.teamsFilterSchema.unwrap().shape.nationality.optional(),
-        minDistance: internalSchemas.teamsFilterSchema.unwrap().shape.minDistance.optional(),
-        minAverageSpeed: internalSchemas.teamsFilterSchema.unwrap().shape.minAverageSpeed.optional(),
-        category: internalSchemas.teamsFilterSchema.unwrap().shape.category.optional(),
-        minLapsCount: internalSchemas.teamsFilterSchema.unwrap().shape.minLapsCount.optional(),
+        dossard: internalSchemas.teamsFilterSchema.unwrap().shape.dossard,
+        teamName: internalSchemas.teamsFilterSchema.unwrap().shape.teamName,
+        nationality: internalSchemas.teamsFilterSchema.unwrap().shape.nationality,
+        race: internalSchemas.teamsFilterSchema.unwrap().shape.race,
+        category: internalSchemas.teamsFilterSchema.unwrap().shape.category,
+        minDistance: internalSchemas.teamsFilterSchema.unwrap().shape.minDistance,
+        minAverageSpeed: internalSchemas.teamsFilterSchema.unwrap().shape.minAverageSpeed,
+        minLapsCount: internalSchemas.teamsFilterSchema.unwrap().shape.minLapsCount,
     })
     .optional();
 
 /**
- * Zod schema for validating the external search structure of results data.
- *
- * Results data is represented a team's performance in a race
+ * Zod schema for validating the external search structure of teams.
  */
 export const teamsSearchExternalSchema = z
     .object({
-        search: internalSchemas.teamsSearchSchema.unwrap().shape.search.optional(),
+        search: internalSchemas.teamsSearchSchema.unwrap().shape.search,
     })
     .optional();
 
 /**
- * Zod schema for validating the external pagination structure of results data.
- *
- * Results data is represented a team's performance in a race
+ * Zod schema for validating the external pagination structure of teams.
  */
 export const teamsPaginationExternalSchema = z
     .object({
         page: internalSchemas.teamsPaginationSchema.unwrap().shape.page.default(1),
-        limit: internalSchemas.teamsPaginationSchema.unwrap().shape.limit.default(1000),
+        limit: internalSchemas.teamsPaginationSchema.unwrap().shape.limit.default(DEFAULT_PAGE_LIMIT),
     })
     .optional();
+
+/**
+ * Zod schema for validating the dossard identifying a single team.
+ */
+export const teamDossardExternalSchema = z.object({
+    dossard: internalSchemas.teamDossardSchema.shape.dossard,
+});
+
+/*------*/
+/* Laps */
+/*------*/
+export const lapExternalSchema = z.object({
+    ...internalSchemas.lapSchema.shape,
+    passageAt: isoDateSchema,
+});
 
 /*-------*/
 /* Teams */
 /*-------*/
 export const teamExternalSchema = z.object({
-    dossard: internalSchemas.teamSchema.shape.dossard,
-    pidTeam: internalSchemas.teamSchema.shape.pidTeam,
-    generalRank: internalSchemas.teamSchema.shape.generalRank,
-    teamName: internalSchemas.teamSchema.shape.teamName,
-    nationalityImage: internalSchemas.teamSchema.shape.nationalityImage,
-    lapsCount: internalSchemas.teamSchema.shape.lapsCount,
-    distance: internalSchemas.teamSchema.shape.distance,
-    averageSpeed: internalSchemas.teamSchema.shape.averageSpeed,
-    totalTime: internalSchemas.teamSchema.shape.totalTime,
-    category: internalSchemas.teamSchema.shape.category,
+    ...internalSchemas.teamSchema.shape,
+    lastPassageAt: isoDateSchema.nullable(),
+});
+
+export const teamWithLapsExternalSchema = z.object({
+    ...teamExternalSchema.shape,
+    laps: lapExternalSchema.array(),
 });
 
 export const teamsWithPaginationExternalSchema = z.object({
     data: teamExternalSchema.array(),
-    pagination: z.object({
-        page: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.page,
-        limit: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.limit,
-        totalItems: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.totalItems,
-        totalPages: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.totalPages,
-        hasNextPage: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.hasNextPage,
-        hasPreviousPage:
-            internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.hasPreviousPage,
-    }),
-});
-
-export const lapExternalSchema = z.object({
-    dossard: internalSchemas.lapSchema.shape.dossard,
-    pidTeam: internalSchemas.lapSchema.shape.pidTeam,
-    lapNumber: internalSchemas.lapSchema.shape.lapNumber,
-    totalTime: internalSchemas.lapSchema.shape.totalTime,
-    lapTime: internalSchemas.lapSchema.shape.lapTime,
-});
-
-export const teamWithLapsExternalSchema = z.object({
-    dossard: internalSchemas.teamWithLapsSchema.shape.dossard,
-    pidTeam: internalSchemas.teamWithLapsSchema.shape.pidTeam,
-    generalRank: internalSchemas.teamWithLapsSchema.shape.generalRank,
-    teamName: internalSchemas.teamWithLapsSchema.shape.teamName,
-    nationalityImage: internalSchemas.teamWithLapsSchema.shape.nationalityImage,
-    distance: internalSchemas.teamWithLapsSchema.shape.distance,
-    averageSpeed: internalSchemas.teamWithLapsSchema.shape.averageSpeed,
-    totalTime: internalSchemas.teamWithLapsSchema.shape.totalTime,
-    category: internalSchemas.teamWithLapsSchema.shape.category,
-    lapsCount: internalSchemas.teamWithLapsSchema.shape.lapsCount,
-    laps: internalSchemas.teamWithLapsSchema.shape.laps,
+    pagination: internalSchemas.paginationSchema,
 });
 
 export const teamWithLapsWithPaginationExternalSchema = z.object({
     data: teamWithLapsExternalSchema.array(),
-    pagination: z.object({
-        page: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.page,
-        limit: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.limit,
-        totalItems: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.totalItems,
-        totalPages: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.totalPages,
-        hasNextPage: internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.hasNextPage,
-        hasPreviousPage:
-            internalSchemas.teamsWithPaginationSchema.shape.pagination.shape.hasPreviousPage,
-    }),
+    pagination: internalSchemas.paginationSchema,
 });
 
 /*======================*/
@@ -123,9 +99,10 @@ export const teamsFilterExternalToInternalSchema = teamsFilterExternalSchema.tra
         dossard: data?.dossard,
         teamName: data?.teamName,
         nationality: data?.nationality,
+        race: data?.race,
+        category: data?.category,
         minDistance: data?.minDistance,
         minAverageSpeed: data?.minAverageSpeed,
-        category: data?.category,
         minLapsCount: data?.minLapsCount,
     });
 });
@@ -136,163 +113,65 @@ export const teamsSearchExternalToInternalSchema = teamsSearchExternalSchema.tra
     });
 });
 
-export const teamsPaginationExternalToInternalSchema = teamsPaginationExternalSchema.transform(
-    (data) => {
-        return internalSchemas.teamsPaginationSchema.parse({
-            page: data?.page,
-            limit: data?.limit,
-        });
-    },
-);
-
-/*-------*/
-/* Teams */
-/*-------*/
-export const teamExternalToInternalSchema = teamExternalSchema.transform((data) => {
-    return teamSchema.parse({
-        dossard: data.dossard,
-        pidTeam: data.pidTeam,
-        generalRank: data.generalRank,
-        teamName: data.teamName,
-        nationalityImage: data.nationalityImage,
-        lapsCount: data.lapsCount,
-        distance: data.distance,
-        averageSpeed: data.averageSpeed,
-        totalTime: data.totalTime,
-        category: data.category,
+export const teamsPaginationExternalToInternalSchema = teamsPaginationExternalSchema.transform((data) => {
+    return internalSchemas.teamsPaginationSchema.parse({
+        page: data?.page,
+        limit: data?.limit,
     });
 });
 
-export const teamWithLapsExternalToInternalSchema = teamWithLapsExternalSchema.transform((data) => {
-    return teamWithLapsSchema.parse({
+export const teamDossardExternalToInternalSchema = teamDossardExternalSchema.transform((data) => {
+    return internalSchemas.teamDossardSchema.parse({
         dossard: data.dossard,
-        pidTeam: data.pidTeam,
-        generalRank: data.generalRank,
-        teamName: data.teamName,
-        nationalityImage: data.nationalityImage,
-        distance: data.distance,
-        averageSpeed: data.averageSpeed,
-        totalTime: data.totalTime,
-        category: data.category,
-        lapsCount: data.lapsCount,
-        laps: data.laps.map((lap) => {
-            return {
-                dossard: lap.dossard,
-                pidTeam: lap.pidTeam,
-                lapNumber: lap.lapNumber,
-                totalTime: lap.totalTime,
-                lapTime: lap.lapTime,
-            };
-        }),
     });
 });
 
 /*======================*/
 /* Internal to External */
 /*======================*/
+/* The internal schemas strip unknown properties, so spreading a parsed object never leaks an unexpected field */
+type parsedLap = z.infer<typeof internalSchemas.lapSchema>;
+type parsedTeam = z.infer<typeof internalSchemas.teamSchema>;
+type parsedTeamWithLaps = z.infer<typeof internalSchemas.teamWithLapsSchema>;
+
+function serializeLap(lap: parsedLap) {
+    return {
+        ...lap,
+        passageAt: lap.passageAt.toISOString(),
+    };
+}
+
+function serializeTeam(team: parsedTeam) {
+    return {
+        ...team,
+        lastPassageAt: team.lastPassageAt?.toISOString() ?? null,
+    };
+}
+
+function serializeTeamWithLaps(team: parsedTeamWithLaps) {
+    return {
+        ...serializeTeam(team),
+        laps: team.laps.map(serializeLap),
+    };
+}
+
 /*-------*/
 /* Teams */
 /*-------*/
-export const teamInternalToExternalSchema = teamSchema.transform((data) => {
-    return teamExternalSchema.parse({
-        dossard: data.dossard,
-        pidTeam: data.pidTeam,
-        generalRank: data.generalRank,
-        teamName: data.teamName,
-        nationalityImage: data.nationalityImage,
-        lapsCount: data.lapsCount,
-        distance: data.distance,
-        averageSpeed: data.averageSpeed,
-        totalTime: data.totalTime,
-        category: data.category,
-    });
+export const teamWithLapsInternalToExternalSchema = internalSchemas.teamWithLapsSchema.transform((data) => {
+    return teamWithLapsExternalSchema.parse(serializeTeamWithLaps(data));
 });
 
-export const teamsWithPaginationInternalToExternalSchema = teamsWithPaginationSchema.transform((data) => {
+export const teamsWithPaginationInternalToExternalSchema = internalSchemas.teamsWithPaginationSchema.transform((data) => {
     return teamsWithPaginationExternalSchema.parse({
-        data: data.data.map((team) => {
-            return {
-                dossard: team.dossard,
-                pidTeam: team.pidTeam,
-                generalRank: team.generalRank,
-                teamName: team.teamName,
-                nationalityImage: team.nationalityImage,
-                lapsCount: team.lapsCount,
-                distance: team.distance,
-                averageSpeed: team.averageSpeed,
-                totalTime: team.totalTime,
-                category: team.category,
-            };
-        }),
-        pagination: {
-            page: data.pagination.page,
-            limit: data.pagination.limit,
-            totalItems: data.pagination.totalItems,
-            totalPages: data.pagination.totalPages,
-            hasNextPage: data.pagination.hasNextPage,
-            hasPreviousPage: data.pagination.hasPreviousPage,
-        },
+        data: data.data.map(serializeTeam),
+        pagination: data.pagination,
     });
 });
 
-export const teamWithLapsInternalToExternalSchema = teamWithLapsSchema.transform((data) => {
-    return teamWithLapsExternalSchema.parse({
-        dossard: data.dossard,
-        pidTeam: data.pidTeam,
-        generalRank: data.generalRank,
-        teamName: data.teamName,
-        nationalityImage: data.nationalityImage,
-        distance: data.distance,
-        averageSpeed: data.averageSpeed,
-        totalTime: data.totalTime,
-        category: data.category,
-        lapsCount: data.lapsCount,
-        laps: data.laps.map((lap) => {
-            return {
-                dossard: lap.dossard,
-                pidTeam: lap.pidTeam,
-                lapNumber: lap.lapNumber,
-                totalTime: lap.totalTime,
-                lapTime: lap.lapTime,
-            };
-        }),
-    });
-});
-
-export const lapInternalToExternalSchema = lapSchema.transform((data) => {
-    return lapExternalSchema.parse({
-        dossard: data.dossard,
-        pidTeam: data.pidTeam,
-        lapNumber: data.lapNumber,
-        totalTime: data.totalTime,
-        lapTime: data.lapTime,
-    });
-});
-
-export const teamWithLapsWithPaginationInternalToExternalSchema = teamWithLapsWithPaginationSchema.transform((data) => {
+export const teamWithLapsWithPaginationInternalToExternalSchema = internalSchemas.teamWithLapsWithPaginationSchema.transform((data) => {
     return teamWithLapsWithPaginationExternalSchema.parse({
-        data: data.data.map((team) => {
-            return {
-                dossard: team.dossard,
-                pidTeam: team.pidTeam,
-                generalRank: team.generalRank,
-                teamName: team.teamName,
-                nationalityImage: team.nationalityImage,
-                lapsCount: team.lapsCount,
-                distance: team.distance,
-                averageSpeed: team.averageSpeed,
-                totalTime: team.totalTime,
-                category: team.category,
-                laps: lapInternalToExternalSchema.array().parse(team.laps),
-            };
-        }),
-        pagination: {
-            page: data.pagination.page,
-            limit: data.pagination.limit,
-            totalItems: data.pagination.totalItems,
-            totalPages: data.pagination.totalPages,
-            hasNextPage: data.pagination.hasNextPage,
-            hasPreviousPage: data.pagination.hasPreviousPage,
-        },
+        data: data.data.map(serializeTeamWithLaps),
+        pagination: data.pagination,
     });
 });

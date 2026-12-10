@@ -5,15 +5,26 @@ import fs from 'node:fs';
 import AppConfig from './config/AppConfig';
 import { limiter } from './core/middlewares/rate_limiter.middleware';
 import cors from 'cors';
+import compression from 'compression';
 import { defaultRouteHandler } from './core/middlewares/default_route.middleware';
 import path from 'node:path';
 import helmet from 'helmet';
 import { helmetOptions } from './core/middlewares/helmet_http_headers.middleware';
+import eventRoutes from './modules/event/event.routes';
 import teamsRoutes from './modules/teams/teams.routes';
+import favoritesRoutes from './modules/favorites/favorites.routes';
 import { authorizationValidator } from './core/middlewares/auth_validator.middleware';
+import { noStoreCacheControl, publicCacheControl } from './core/middlewares/cache_control.middleware';
+import { responseCache } from './core/middlewares/response_cache.middleware';
 import morgan from 'morgan';
 
 
+
+/* Browsers and proxies can reuse public timing data for half a refresh period: fresh enough for a live ranking */
+const TIMING_DATA_MAX_AGE_SECONDS = AppConfig.ranking_refresh_interval / 1000 / 2;
+
+/* The API itself reuses a response for the clients asking for it at the same moment */
+const TIMING_DATA_RESPONSE_CACHE_MS = 2000;
 
 const app = express();
 
@@ -29,6 +40,9 @@ app.use(helmet(helmetOptions));
 if (AppConfig.app_env.includes('prod')) {
     app.set('trust proxy', 1);
 }
+
+/* Response compression: the ranking is 8 times lighter once compressed */
+app.use(compression());
 
 /* Rate Limiter */
 app.use(limiter);
@@ -94,13 +108,12 @@ morgan.token("remote-user", (req: Request) => {
 app.use(morgan(AppConfig.log_format));
 
 
-/* Teams routes */
-app.use('/teams', teamsRoutes);
+/* Public Routes */
+app.use('/event', noStoreCacheControl, eventRoutes);
+app.use('/teams', publicCacheControl(TIMING_DATA_MAX_AGE_SECONDS), responseCache(TIMING_DATA_RESPONSE_CACHE_MS), teamsRoutes);
 
-/* Authentication Middleware */
-app.use(authorizationValidator);
-
-/* Authenticate Routes */
+/* Authenticated Routes */
+app.use('/favorites', noStoreCacheControl, authorizationValidator, favoritesRoutes);
 
 
 /* Default Route Handler (404) */

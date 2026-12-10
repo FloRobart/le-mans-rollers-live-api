@@ -17,7 +17,32 @@
 
 # Présentation
 
-comming soon...
+API qui lit les données de chronométrage de RaceResult, les vérifie, les reformate et les expose dans un format propre. Elle se place devant le chronométrage sans rien y modifier : quel que soit le nombre de clients, RaceResult ne reçoit que deux requêtes par période de rafraîchissement.
+
+## Sources de données
+
+La source est choisie avec la variable `DATA_PROVIDER` :
+
+| Valeur | Rôle |
+| --- | --- |
+| `mock` | Fichiers du dossier `datas` : résultats figés d'une épreuve terminée. |
+| `replay` | Mêmes fichiers rejoués en temps réel : simule une course en cours pour tester le direct. |
+| `raceresult` | Données en direct lues sur les serveurs RaceResult. |
+
+## Routes
+
+| Route | Rôle |
+| --- | --- |
+| `GET /event` | Épreuve, courses, heure du serveur et fraîcheur des données. |
+| `GET /teams` | Classement, avec filtres, recherche et pagination. |
+| `GET /teams/count` | Nombre d'équipes correspondant aux critères. |
+| `GET /teams/laps` | Classement avec tous les tours (réponse lourde). |
+| `GET /teams/{dossard}` | Une équipe avec tous ses tours. |
+| `GET /favorites` | Favoris de l'utilisateur connecté. |
+| `PUT /favorites/{dossard}` | Ajoute un favori. |
+| `DELETE /favorites/{dossard}` | Retire un favori. |
+
+La documentation Swagger est disponible sur `/api-docs` en environnement de développement.
 
 # Technologies utilisées
 
@@ -40,7 +65,12 @@ comming soon...
 
 # Installation
 
-comming soon...
+1. Copier `.env.example` vers `.env` et adapter les valeurs. Chaque variable y est décrite.
+2. Installer les dépendances : `npm install`
+3. Lancer le serveur de développement : `npm run dev`
+4. Lancer les tests : `npm test`
+
+La base de données PostgreSQL est facultative : elle sert uniquement à stocker les favoris des utilisateurs connectés, et sa table est créée au démarrage. Sans elle, toutes les autres routes fonctionnent.
 
 # Autheur
 

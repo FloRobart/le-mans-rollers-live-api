@@ -23,6 +23,7 @@
   },
   "homepage": "https://github.com/FloRobart/Le_mans_roller_live_api#readme",
   "devDependencies": {
+    "@types/compression": "1.8.1",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
@@ -33,15 +34,16 @@
     "@types/pg": "8.20.3",
     "jest": "30.4.2",
     "nodemon": "3.1.14",
+    "swagger-jsdoc": "6.3.0",
+    "swagger-ui-express": "5.0.1",
     "ts-jest": "29.4.12",
     "ts-node": "10.9.2",
-    "typescript": "6.0.3",
-    "swagger-jsdoc": "6.3.0",
-    "swagger-ui-express": "5.0.1"
+    "typescript": "6.0.3"
   },
   "dependencies": {
     "argon2": "0.45.1",
     "axios": "1.19.0",
+    "compression": "1.8.1",
     "cors": "2.8.6",
     "date-fns": "4.4.0",
     "dotenv": "17.4.2",

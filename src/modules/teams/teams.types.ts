@@ -2,7 +2,6 @@ import { z } from "zod";
 import * as ExternalSchemas from "./schemas/teams.external.schema";
 import * as InternalSchemas from "./schemas/teams.internal.schema";
 import * as RaceresultSchemas from "./schemas/teams.raceresult.schema";
-import * as MockSchemas from "./schemas/teams.mock.schema";
 
 /*==========*/
 /* External */
@@ -10,44 +9,26 @@ import * as MockSchemas from "./schemas/teams.mock.schema";
 /*-------*/
 /* Query */
 /*-------*/
-/**
- * Zod schema for validating the external filter structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsFilterExternal = z.infer<typeof ExternalSchemas.teamsFilterExternalSchema>;
 
-/**
- * Zod schema for validating the external search structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsSearchExternal = z.infer<typeof ExternalSchemas.teamsSearchExternalSchema>;
 
-/**
- * Zod schema for validating the external pagination structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsPaginationExternal = z.infer<typeof ExternalSchemas.teamsPaginationExternalSchema>;
 
-/**
- * Zod schema for validating the parameter structure of results laps data.
- */
-export type teamsLapsPidExternal = z.infer<typeof ExternalSchemas.teamsLapsPidExternalSchema>;
+export type teamDossardExternal = z.infer<typeof ExternalSchemas.teamDossardExternalSchema>;
 
 /*-------*/
 /* Teams */
 /*-------*/
-export type teamExternal = z.infer<typeof ExternalSchemas.teamExternalSchema>;
-
-export type teamsWithPaginationExternal = z.infer<
-    typeof ExternalSchemas.teamsWithPaginationExternalSchema
->;
-
 export type lapExternal = z.infer<typeof ExternalSchemas.lapExternalSchema>;
 
+export type teamExternal = z.infer<typeof ExternalSchemas.teamExternalSchema>;
+
 export type teamWithLapsExternal = z.infer<typeof ExternalSchemas.teamWithLapsExternalSchema>;
+
+export type teamsWithPaginationExternal = z.infer<typeof ExternalSchemas.teamsWithPaginationExternalSchema>;
+
+export type teamWithLapsWithPaginationExternal = z.infer<typeof ExternalSchemas.teamWithLapsWithPaginationExternalSchema>;
 
 /*==========*/
 /* Internal */
@@ -55,68 +36,62 @@ export type teamWithLapsExternal = z.infer<typeof ExternalSchemas.teamWithLapsEx
 /*-------*/
 /* Query */
 /*-------*/
-/**
- * Zod schema for validating the internal filter structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsFilter = z.infer<typeof InternalSchemas.teamsFilterSchema>;
 
-/**
- * Zod schema for validating the internal search structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsSearch = z.infer<typeof InternalSchemas.teamsSearchSchema>;
 
-/**
- * Zod schema for validating the internal pagination structure of results data.
- *
- * Results data is represented a team's performance in a race
- */
 export type teamsPagination = z.infer<typeof InternalSchemas.teamsPaginationSchema>;
 
-/**
- * Zod schema for validating the parameter structure of results laps data.
- */
-export type teamsLapsPid = z.infer<typeof InternalSchemas.teamsLapsPidSchema>;
+export type teamDossard = z.infer<typeof InternalSchemas.teamDossardSchema>;
 
 /*-------*/
 /* Teams */
 /*-------*/
-export type team = z.infer<typeof InternalSchemas.teamSchema>;
-
-export type teamsWithPagination = z.infer<typeof InternalSchemas.teamsWithPaginationSchema>;
+export type race = z.infer<typeof InternalSchemas.raceSchema>;
 
 export type lap = z.infer<typeof InternalSchemas.lapSchema>;
 
+export type teamRanking = z.infer<typeof InternalSchemas.teamRankingSchema>;
+
+export type team = z.infer<typeof InternalSchemas.teamSchema>;
+
 export type teamWithLaps = z.infer<typeof InternalSchemas.teamWithLapsSchema>;
+
+export type teamsWithPagination = z.infer<typeof InternalSchemas.teamsWithPaginationSchema>;
+
+export type teamWithLapsWithPagination = z.infer<typeof InternalSchemas.teamWithLapsWithPaginationSchema>;
+
+/**
+ * State of the whole event at a given time, as provided by the timing data source.
+ *
+ * Laps are indexed by the pid of the team that completed them, sorted by lap number.
+ */
+export type teamsSnapshot = {
+    fetchedAt: Date;
+    races: race[];
+    teams: teamRanking[];
+    lapsByPidTeam: Map<string, lap[]>;
+};
+
+/**
+ * Overview of the event computed from the timing data.
+ */
+export type teamsOverview = {
+    fetchedAt: Date;
+    lapLengthKm: number | null;
+    races: Array<race & { teamsCount: number }>;
+};
 
 /*============*/
 /* Raceresult */
 /*============*/
 /**
- * Zod schema for validating the source structure of results data.
- *
  * The source is 'my4.raceresult.com'. The timing chip supplier for the 24 Hours of Le Mans roller race.
- *
- * Results data is represented a team's performance in a race
  */
 export type teamRaceresult = z.infer<typeof RaceresultSchemas.teamRaceresultSchema>;
-/**
- * Zod schema for validating the source structure of results laps data.
- *
- * The source is 'my4.raceresult.com'. The timing chip supplier for the 24 Hours of Le Mans roller race.
- *
- * Results laps data is represented a team's performance in a race
- */
+
 export type lapRaceresult = z.infer<typeof RaceresultSchemas.lapRaceresultSchema>;
 
-/*======*/
-/* Mock */
-/*======*/
-export type teamMock = z.infer<typeof MockSchemas.teamMockSchema>;
+export type listRaceresult = z.infer<typeof RaceresultSchemas.listRaceresultSchema>;
 
-export type lapMock = z.infer<typeof MockSchemas.lapMockSchema>;
-
-export type teamWithLapsMock = z.infer<typeof MockSchemas.teamWithLapsMockSchema>;
+export type lapClockRaceresult = z.infer<typeof RaceresultSchemas.lapClockRaceresultSchema>;

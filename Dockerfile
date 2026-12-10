@@ -28,11 +28,14 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public
 
+# Données de démonstration utilisées par les fournisseurs "mock" et "replay"
+COPY ./datas ./datas
+
 # Ajout d'un utilisateur non-root avec UID/GID fixes
 # Utiliser les options longues pour éviter les ambiguïtés entre différentes variantes d'adduser/addgroup
-RUN addgroup --gid 1800 --system econorisgroup && \
-	adduser --uid 1800 --system --ingroup econorisgroup --disabled-password --gecos "" --no-create-home econorisuser
-USER econorisuser
+RUN addgroup --gid 1800 --system apigroup && \
+	adduser --uid 1800 --system --ingroup apigroup --disabled-password --gecos "" --no-create-home apiuser
+USER apiuser
 
 # Par défaut : lance le serveur
 CMD ["node", "dist/server.js"]

@@ -47,13 +47,16 @@ export abstract class ADatabase implements IDatabase {
      */
     static async execute<T = any>(query: Query): Promise<T[]> {
         try {
-            if (!this.client) throw new AppError('Database not connected');
+            if (!this.client) throw new AppError('Database not connected', 503);
             const res = await this.client.query(query.text, query.values);
             if (res.rows === null) { throw new AppError('Database query failed'); }
 
             return res.rows || [];
         } catch (error) {
-            throw (error instanceof AppError) ? error : new AppError("Database unknown error");
+            if (error instanceof AppError) throw error;
+
+            logger.error('DATABASE QUERY ERROR :', error);
+            throw new AppError("Database unknown error");
         }
     }
 }
@@ -91,6 +94,8 @@ export class Database extends ADatabase {
             Database.client.on('error', (error: Error) => logger.error('DATABASE ERROR :', error));
             Database.client.on('end', () => logger.info('DATABASE CONNECTION CLOSED'));
         } catch (error) {
+            /* A client that failed to connect cannot be reused: the next attempt needs a new one */
+            Database.client = null;
             throw new AppError('Database connection failed');
         }
     }

@@ -25,7 +25,7 @@
  *       properties:
  *         error:
  *           type: string
- *           example: "User not found"
+ *           example: "Not found"
  *     error500:
  *       type: object
  *       required:
@@ -34,9 +34,17 @@
  *         error:
  *           type: string
  *           example: "Internal server error"
+ *     error503:
+ *       type: object
+ *       required:
+ *         - error
+ *       properties:
+ *         error:
+ *           type: string
+ *           example: "Timing data is temporarily unavailable"
  */
 
-/* Sécuity Schemes */
+/* Security Schemes */
 /**
  * @swagger
  * components:
