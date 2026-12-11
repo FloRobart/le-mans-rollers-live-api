@@ -6,6 +6,7 @@ import {
     teamsPaginationExternalSchema,
     teamsSearchExternalSchema,
 } from "./schemas/teams.external.schema";
+import { editionYearExternalSchema } from "../editions/editions.schema";
 import { requestValidator } from "../../core/middlewares/requestValidator.middleware";
 
 const router = Router();
@@ -19,6 +20,7 @@ const router = Router();
  *     summary: Retrieve the ranking
  *     description: Retrieve the teams matching the criteria, in the order of the ranking. The laps are not included.
  *     parameters:
+ *       - $ref: '#/components/parameters/EditionYear'
  *       - $ref: '#/components/parameters/TeamsDossard'
  *       - $ref: '#/components/parameters/TeamsTeamName'
  *       - $ref: '#/components/parameters/TeamsNationality'
@@ -43,6 +45,12 @@ const router = Router();
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/error400'
+ *       404:
+ *         description: No result of this edition is available.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error404'
  *       503:
  *         description: The timing data is temporarily unavailable.
  *         content:
@@ -52,6 +60,7 @@ const router = Router();
  */
 router.get(
     "/",
+    requestValidator(editionYearExternalSchema),
     requestValidator(teamsFilterExternalSchema),
     requestValidator(teamsSearchExternalSchema),
     requestValidator(teamsPaginationExternalSchema),
@@ -67,6 +76,7 @@ router.get(
  *     summary: Count the teams
  *     description: Retrieve the count of teams matching the criteria.
  *     parameters:
+ *       - $ref: '#/components/parameters/EditionYear'
  *       - $ref: '#/components/parameters/TeamsDossard'
  *       - $ref: '#/components/parameters/TeamsTeamName'
  *       - $ref: '#/components/parameters/TeamsNationality'
@@ -89,6 +99,12 @@ router.get(
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/error400'
+ *       404:
+ *         description: No result of this edition is available.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error404'
  *       503:
  *         description: The timing data is temporarily unavailable.
  *         content:
@@ -98,6 +114,7 @@ router.get(
  */
 router.get(
     "/count",
+    requestValidator(editionYearExternalSchema),
     requestValidator(teamsFilterExternalSchema),
     requestValidator(teamsSearchExternalSchema),
     Controller.selectTeamsCount,
@@ -114,6 +131,7 @@ router.get(
  *       Retrieve the teams matching the criteria with all their laps.
  *       The response is heavy: prefer `/teams/{dossard}` to follow a single team.
  *     parameters:
+ *       - $ref: '#/components/parameters/EditionYear'
  *       - $ref: '#/components/parameters/TeamsDossard'
  *       - $ref: '#/components/parameters/TeamsTeamName'
  *       - $ref: '#/components/parameters/TeamsNationality'
@@ -138,6 +156,12 @@ router.get(
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/error400'
+ *       404:
+ *         description: No result of this edition is available.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error404'
  *       503:
  *         description: The timing data is temporarily unavailable.
  *         content:
@@ -147,6 +171,7 @@ router.get(
  */
 router.get(
     "/laps",
+    requestValidator(editionYearExternalSchema),
     requestValidator(teamsFilterExternalSchema),
     requestValidator(teamsSearchExternalSchema),
     requestValidator(teamsPaginationExternalSchema),
@@ -162,6 +187,7 @@ router.get(
  *     summary: Retrieve a team
  *     description: Retrieve a single team with all its laps.
  *     parameters:
+ *       - $ref: '#/components/parameters/EditionYear'
  *       - in: path
  *         name: dossard
  *         required: true
@@ -175,8 +201,14 @@ router.get(
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/TeamWithLaps'
+ *       400:
+ *         description: Invalid year.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/error400'
  *       404:
- *         description: No team wears this dossard.
+ *         description: No result of this edition is available, or no team wears this dossard.
  *         content:
  *           application/json:
  *             schema:
@@ -190,6 +222,7 @@ router.get(
  */
 router.get(
     "/:dossard",
+    requestValidator(editionYearExternalSchema),
     requestValidator(teamDossardExternalSchema),
     Controller.selectTeamByDossard,
 );

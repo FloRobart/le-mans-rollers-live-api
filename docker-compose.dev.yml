@@ -1,19 +1,32 @@
+# Development only: the API with its sources mounted, restarted on each change.
+# Start first the docker-compose.dev.yml of le-mans-roller-live-database: it runs the database
+# and creates the le-mans-roller-live-net network joined here.
+
 services:
-  24h_rollers_results-api:
+  le-mans-roller-live-api:
     image: node:26-alpine
     working_dir: /app
     env_file: .env
+    environment:
+      # Inside the container, the API listens on port 80 of every interface: APP_PORT is the port published on the host
+      APP_PORT: "80"
+      HOST_NAME: 0.0.0.0
+
+      # Same default value as the docker-compose.dev.yml of le-mans-roller-live-database
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - ./:/app/
     command: sh -c "cd /app && npm run dev"
     networks:
-      - 24h_rollers_results-net
+      - le-mans-roller-live-net
     ports:
-      - ${APP_PORT:-}:80
+      - ${APP_PORT:-26002}:80
     user: "1800:1800"
     tmpfs:
       - /tmp:exec,nosuid,nodev
 
 networks:
-  24h_rollers_results-net:
-    driver: bridge
+  # Created by the docker-compose.dev.yml of le-mans-roller-live-database
+  le-mans-roller-live-net:
+    name: le-mans-roller-live-net
+    external: true

@@ -35,7 +35,9 @@
  *       type: object
  *       required:
  *         - id
+ *         - year
  *         - name
+ *         - isLive
  *         - serverTime
  *         - lastUpdatedAt
  *         - refreshIntervalSeconds
@@ -45,9 +47,18 @@
  *         id:
  *           type: string
  *           example: 24h-rollers-2026
+ *         year:
+ *           type: integer
+ *           description: Year of the edition.
+ *           example: 2026
  *         name:
  *           type: string
  *           example: 24 Heures Rollers
+ *         isLive:
+ *           type: boolean
+ *           description: >
+ *             True for the edition whose results are read live from the timing system.
+ *             The results of the other editions never change: refreshing them is useless.
  *         serverTime:
  *           type: string
  *           format: date-time

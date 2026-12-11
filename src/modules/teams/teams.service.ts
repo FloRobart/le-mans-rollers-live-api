@@ -13,11 +13,15 @@ import type {
 } from "./teams.types";
 
 import { ZodError } from "zod";
+import AppConfig from "../../config/AppConfig";
 import { AppError } from "../../core/models/AppError.model";
 import { paginate } from "../../core/utils/pagination";
 import { matchesFuzzily, normalizeText } from "../../core/utils/text_search";
+import { TeamsDatabaseRepository } from "./repositories/teams.database.repository";
 import { createTeamsRepository, type TeamsRepository } from "./repositories/teams.repository";
 import { teamSchema } from "./schemas/teams.internal.schema";
+
+import * as EditionsService from "../editions/editions.service";
 
 
 
@@ -46,10 +50,15 @@ const LAP_LENGTH_DECIMALS = 1000;
 
 const NUMERIC_QUERY_PATTERN = /^\d+$/;
 
-const Repository: TeamsRepository = createTeamsRepository();
+/* The live edition is read from the timing system, the past editions from the database */
+const LiveRepository: TeamsRepository = createTeamsRepository();
+const DatabaseRepository = new TeamsDatabaseRepository();
 
-/* Computing the statistics of every team is costly: it is done only once for each snapshot of the event */
-let lastEnrichment: { snapshot: teamsSnapshot; teams: team[] } | null = null;
+/* Computing the statistics of every team is costly: it is done only once for each snapshot of an edition */
+const enrichedTeamsBySnapshot = new WeakMap<teamsSnapshot, team[]>();
+
+/* The live results are written in the database only when they changed since the last save */
+let lastSavedLiveSnapshot: teamsSnapshot | null = null;
 
 
 
@@ -58,19 +67,22 @@ let lastEnrichment: { snapshot: teamsSnapshot; teams: team[] } | null = null;
 /*========*/
 /**
  * Get the teams matching the specified criteria, in the order of the ranking.
+ * @param editionYear The year of the edition.
  * @param teamsFilter The filter criteria for retrieving teams.
  * @param teamsSearch The search criteria for retrieving teams.
  * @param teamsPagination The pagination criteria for retrieving teams.
  * @returns A promise that resolves to the requested page of teams.
+ * @throws AppError with status 404 if no result of this edition is available.
  * @throws An error if the timing data is unavailable or invalid.
  */
 export async function selectTeams(
+    editionYear: number,
     teamsFilter: teamsFilter,
     teamsSearch: teamsSearch,
     teamsPagination: teamsPagination,
 ): Promise<teamsWithPagination> {
     try {
-        const { teams } = await selectEnrichedTeams();
+        const { teams } = await selectEnrichedTeams(editionYear);
         const matchingTeams = applySearch(applyFilter(teams, teamsFilter), teamsSearch);
 
         return paginate(matchingTeams, teamsPagination);
@@ -81,17 +93,20 @@ export async function selectTeams(
 
 /**
  * Get the count of teams matching the specified criteria.
+ * @param editionYear The year of the edition.
  * @param teamsFilter The filter criteria for retrieving teams.
  * @param teamsSearch The search criteria for retrieving teams.
  * @returns A promise that resolves to the count of teams matching the specified criteria.
+ * @throws AppError with status 404 if no result of this edition is available.
  * @throws An error if the timing data is unavailable or invalid.
  */
 export async function selectTeamsCount(
+    editionYear: number,
     teamsFilter: teamsFilter,
     teamsSearch: teamsSearch,
 ): Promise<number> {
     try {
-        const { teams } = await selectEnrichedTeams();
+        const { teams } = await selectEnrichedTeams(editionYear);
 
         return applySearch(applyFilter(teams, teamsFilter), teamsSearch).length;
     } catch (error) {
@@ -101,19 +116,22 @@ export async function selectTeamsCount(
 
 /**
  * Get the teams matching the specified criteria with all their laps.
+ * @param editionYear The year of the edition.
  * @param teamsFilter The filter criteria for retrieving teams.
  * @param teamsSearch The search criteria for retrieving teams.
  * @param teamsPagination The pagination criteria for retrieving teams.
  * @returns A promise that resolves to the requested page of teams with their laps.
+ * @throws AppError with status 404 if no result of this edition is available.
  * @throws An error if the timing data is unavailable or invalid.
  */
 export async function selectTeamsLaps(
+    editionYear: number,
     teamsFilter: teamsFilter,
     teamsSearch: teamsSearch,
     teamsPagination: teamsPagination,
 ): Promise<teamWithLapsWithPagination> {
     try {
-        const { snapshot, teams } = await selectEnrichedTeams();
+        const { snapshot, teams } = await selectEnrichedTeams(editionYear);
         const matchingTeams = applySearch(applyFilter(teams, teamsFilter), teamsSearch);
         const page = paginate(matchingTeams, teamsPagination);
 
@@ -128,13 +146,14 @@ export async function selectTeamsLaps(
 
 /**
  * Get a single team with all its laps.
+ * @param editionYear The year of the edition.
  * @param dossard The dossard of the team.
  * @returns A promise that resolves to the team with its laps.
- * @throws AppError with status 404 if no team wears this dossard.
+ * @throws AppError with status 404 if no result of this edition is available or if no team wears this dossard.
  */
-export async function selectTeamByDossard(dossard: string): Promise<teamWithLaps> {
+export async function selectTeamByDossard(editionYear: number, dossard: string): Promise<teamWithLaps> {
     try {
-        const { snapshot, teams } = await selectEnrichedTeams();
+        const { snapshot, teams } = await selectEnrichedTeams(editionYear);
         const normalizedDossard = normalizeText(dossard);
         const requestedTeam = teams.find((candidate) => normalizeText(candidate.dossard) === normalizedDossard);
 
@@ -149,13 +168,15 @@ export async function selectTeamByDossard(dossard: string): Promise<teamWithLaps
 }
 
 /**
- * Get an overview of the event: when the data was read, the length of a lap and the races.
- * @returns A promise that resolves to the overview of the event.
+ * Get an overview of an edition: when its results were read, the length of a lap and the races.
+ * @param editionYear The year of the edition.
+ * @returns A promise that resolves to the overview of the edition.
+ * @throws AppError with status 404 if no result of this edition is available.
  * @throws An error if the timing data is unavailable or invalid.
  */
-export async function selectTeamsOverview(): Promise<teamsOverview> {
+export async function selectTeamsOverview(editionYear: number): Promise<teamsOverview> {
     try {
-        const { snapshot, teams } = await selectEnrichedTeams();
+        const { snapshot, teams } = await selectEnrichedTeams(editionYear);
 
         return {
             fetchedAt: snapshot.fetchedAt,
@@ -172,6 +193,37 @@ export async function selectTeamsOverview(): Promise<teamsOverview> {
 
 
 
+/*======*/
+/* SAVE */
+/*======*/
+/**
+ * Save the live results in the database: they stay available when the timing system does not respond,
+ * and become the history of the edition once it is over.
+ *
+ * Nothing is written while the results did not change since the last save.
+ * @throws An error if the timing data or the database is unavailable.
+ */
+export async function saveLiveResults(): Promise<void> {
+    try {
+        const snapshot = await LiveRepository.selectSnapshot();
+        if (snapshot === lastSavedLiveSnapshot) {
+            return;
+        }
+
+        await EditionsService.insertLiveEdition();
+        await DatabaseRepository.upsertSnapshot(AppConfig.event_year, snapshot);
+
+        /* Recorded last: the saved results are read again only once they are complete */
+        await EditionsService.updateLiveEditionResultsFetchedAt(snapshot.fetchedAt);
+
+        lastSavedLiveSnapshot = snapshot;
+    } catch (error) {
+        throw toServiceError(error);
+    }
+}
+
+
+
 /*=========*/
 /* HELPERS */
 /*=========*/
@@ -179,18 +231,64 @@ function toServiceError(error: unknown): unknown {
     return error instanceof ZodError ? new AppError("Failed to parse teams", 500) : error;
 }
 
+/*-----------*/
+/* Snapshots */
+/*-----------*/
+/**
+ * Retrieves the results of an edition: the live edition from the timing system, the past editions from the database.
+ */
+async function selectSnapshot(editionYear: number): Promise<teamsSnapshot> {
+    if (editionYear !== AppConfig.event_year) {
+        return selectStoredSnapshot(editionYear);
+    }
+
+    return selectLiveSnapshot();
+}
+
+/**
+ * Retrieves the live results from the timing system, or the last saved ones when it does not respond.
+ *
+ * Without saved results, the error of the timing system is kept: it tells the client to retry later.
+ */
+async function selectLiveSnapshot(): Promise<teamsSnapshot> {
+    try {
+        return await LiveRepository.selectSnapshot();
+    } catch (liveError) {
+        return selectStoredSnapshot(AppConfig.event_year).catch(() => { throw liveError; });
+    }
+}
+
+/**
+ * Retrieves the results of an edition saved in the database.
+ * @throws AppError with status 404 if no result of this edition is saved.
+ */
+async function selectStoredSnapshot(editionYear: number): Promise<teamsSnapshot> {
+    const storedEdition = await EditionsService.selectStoredEditionWithResults(editionYear);
+
+    return DatabaseRepository.selectSnapshot(editionYear, storedEdition.resultsFetchedAt);
+}
+
 /*------------*/
 /* Enrichment */
 /*------------*/
 /**
- * Retrieves every team of the event completed with the statistics computed from its laps.
+ * Retrieves every team of an edition completed with the statistics computed from its laps.
  */
-async function selectEnrichedTeams(): Promise<{ snapshot: teamsSnapshot; teams: team[] }> {
-    const snapshot = await Repository.selectSnapshot();
-    if (lastEnrichment?.snapshot === snapshot) {
-        return lastEnrichment;
+async function selectEnrichedTeams(editionYear: number): Promise<{ snapshot: teamsSnapshot; teams: team[] }> {
+    const snapshot = await selectSnapshot(editionYear);
+
+    const knownTeams = enrichedTeamsBySnapshot.get(snapshot);
+    if (knownTeams) {
+        return { snapshot, teams: knownTeams };
     }
 
+    const teams = enrichTeams(snapshot);
+    enrichedTeamsBySnapshot.set(snapshot, teams);
+
+    return { snapshot, teams };
+}
+
+function enrichTeams(snapshot: teamsSnapshot): team[] {
     const raceStartById = new Map(snapshot.races.map((race) => [race.id, race.startAt]));
 
     const teams = snapshot.teams.map((ranking) => {
@@ -199,9 +297,7 @@ async function selectEnrichedTeams(): Promise<{ snapshot: teamsSnapshot; teams: 
         return buildTeam(ranking, laps, raceStartById.get(ranking.race) ?? null);
     });
 
-    lastEnrichment = { snapshot, teams: teamSchema.array().parse(teams) };
-
-    return lastEnrichment;
+    return teamSchema.array().parse(teams);
 }
 
 function buildTeam(ranking: teamRanking, laps: lap[], raceStartAt: Date | null): team {

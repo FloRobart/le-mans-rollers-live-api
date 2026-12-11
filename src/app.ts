@@ -10,6 +10,7 @@ import { defaultRouteHandler } from './core/middlewares/default_route.middleware
 import path from 'node:path';
 import helmet from 'helmet';
 import { helmetOptions } from './core/middlewares/helmet_http_headers.middleware';
+import editionsRoutes from './modules/editions/editions.routes';
 import eventRoutes from './modules/event/event.routes';
 import teamsRoutes from './modules/teams/teams.routes';
 import favoritesRoutes from './modules/favorites/favorites.routes';
@@ -25,6 +26,9 @@ const TIMING_DATA_MAX_AGE_SECONDS = AppConfig.ranking_refresh_interval / 1000 / 
 
 /* The API itself reuses a response for the clients asking for it at the same moment */
 const TIMING_DATA_RESPONSE_CACHE_MS = 2000;
+
+/* The list of the editions changes once a year, when the results of a new edition start being saved */
+const EDITIONS_MAX_AGE_SECONDS = 60;
 
 const app = express();
 
@@ -109,6 +113,7 @@ app.use(morgan(AppConfig.log_format));
 
 
 /* Public Routes */
+app.use('/editions', publicCacheControl(EDITIONS_MAX_AGE_SECONDS), editionsRoutes);
 app.use('/event', noStoreCacheControl, eventRoutes);
 app.use('/teams', publicCacheControl(TIMING_DATA_MAX_AGE_SECONDS), responseCache(TIMING_DATA_RESPONSE_CACHE_MS), teamsRoutes);
 

@@ -1,29 +1,96 @@
+# Production only: no port is published, the API is only reachable through the Traefik reverse proxy.
+# The database comes from the le-mans-roller-live-database repository, through the le-mans-roller-live-database-net network.
+
 services:
-  le_mans_roller_live_api:
-    image: florobart/le_mans_roller_live_api:latest
-    working_dir: /app
-    restart: always
+  le-mans-roller-live-api:
+    image: florobart/le-mans-roller-live-api:${API_VERSION:-latest}
+    restart: unless-stopped
+
+    # Forwards stop signals to Node and reaps zombie processes, which Node does not do as PID 1
+    init: true
+
     env_file: .env
+    environment:
+      # Forced so that a wrong value in .env cannot disable the production behaviours (trust proxy, Swagger hidden)
+      APP_ENV: prod
+
+      # Where Traefik and the healthcheck reach the API, whatever .env says: APP_PORT and HOST_NAME
+      # only describe the development server
+      APP_PORT: "80"
+      HOST_NAME: 0.0.0.0
+
+      # A file rather than a variable, so the password does not appear in docker inspect
+      DB_PASSWORD_FILE: /run/secrets/db_password
+
+    secrets:
+      - source: api_db_password
+        target: db_password
+
     networks:
-      - le_mans_roller_live_api-net
-    ports:
-      - ${APP_PORT:-}:80
-    security_opt:
-      - no-new-privileges:true
+      # Requests get in through this network, which only Traefik shares
+      - le-mans-roller-live-api-net
+      - le-mans-roller-live-database-net
+      # Outgoing calls only: timing data of RaceResult and authentication server
+      - le-mans-roller-live-api-egress-net
+
+    # Privileges
+    # NET_BIND_SERVICE is not needed: Docker allows unprivileged processes to bind port 80 inside a container
+    user: "1800:1800"
     cap_drop:
       - ALL
-    cap_add:
-      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+    # Nothing is writable: the application only logs to stdout and never writes on the filesystem.
+    # "ipc: none" also removes /dev/shm, the only writable location left by "read_only".
     read_only: true
-    user: "1800:1800"
-    tmpfs:
-      - /tmp:exec,nosuid,nodev
+    ipc: none
+
+    # Resource limits, to contain a denial of service or a memory leak
+    pids_limit: 100
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+
+    # Core dumps would contain the secrets held in memory
+    ulimits:
+      core: 0
+
+    # Prevents the logs from filling up the disk of the host
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+    # Written in JavaScript, like the API: it does not depend on the tools of the image
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://le_mans_roller_live_api:80/ || exit 1"]
-      interval: 10s
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:80/', { signal: AbortSignal.timeout(4000) }).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1));"
+      interval: 30s
       timeout: 5s
-      retries: 5
+      retries: 3
+      start_period: 15s
+
+# The top-level names are unique to this repository: the wrapper assembles every repository
+# in one project, where two repositories using the same name would share a single secret.
+secrets:
+  api_db_password:
+    file: ./secrets/db_password
 
 networks:
-  le_mans_roller_live_api-net:
-    driver: bridge
+  le-mans-roller-live-api-net:
+    name: le-mans-roller-live-api-net
+    internal: true
+
+  # Same definition as in le-mans-roller-live-database: "name" makes both repositories join one network
+  le-mans-roller-live-database-net:
+    name: le-mans-roller-live-database-net
+    internal: true
+
+  # The API needs the outside, but a network with a gateway must not be shared with anyone
+  le-mans-roller-live-api-egress-net:
+    name: le-mans-roller-live-api-egress-net

@@ -24,10 +24,13 @@ export const eventRaceSchema = z.object({
  * Zod schema for the event: everything a client needs to display the live timing correctly.
  *
  * The server time lets clients correct their own clock, the last update tells how fresh the timing data is.
+ * The results of an edition that is not live never change: clients do not need to refresh them.
  */
 export const eventSchema = z.object({
     id: z.string(),
+    year: z.number().int(),
     name: z.string(),
+    isLive: z.boolean(),
     serverTime: z.date(),
     lastUpdatedAt: z.date(),
     refreshIntervalSeconds: z.number().int().positive(),

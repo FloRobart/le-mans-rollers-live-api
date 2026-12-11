@@ -3,6 +3,7 @@ import type { event } from "./event.types";
 import { ZodError } from "zod";
 import AppConfig from "../../config/AppConfig";
 import { AppError } from "../../core/models/AppError.model";
+import * as EditionsService from "../editions/editions.service";
 import * as TeamsService from "../teams/teams.service";
 import { eventSchema } from "./event.schema";
 
@@ -20,17 +21,22 @@ const RACE_DURATION_PATTERN = /^(\d+)\s*h$/i;
 /* SELECT */
 /*========*/
 /**
- * Get the event: its races and the information needed to display the live timing.
+ * Get an edition of the event: its races and the information needed to display its timing.
+ * @param editionYear The year of the edition.
  * @returns A promise that resolves to the event.
+ * @throws AppError with status 404 if no result of this edition is available.
  * @throws An error if the timing data is unavailable or invalid.
  */
-export async function selectEvent(): Promise<event> {
+export async function selectEvent(editionYear: number): Promise<event> {
     try {
-        const overview = await TeamsService.selectTeamsOverview();
+        const edition = await EditionsService.selectEdition(editionYear);
+        const overview = await TeamsService.selectTeamsOverview(edition.year);
 
         return eventSchema.parse({
-            id: AppConfig.event_id,
-            name: AppConfig.event_name,
+            id: edition.eventId,
+            year: edition.year,
+            name: edition.name,
+            isLive: edition.isLive,
             serverTime: new Date(),
             lastUpdatedAt: overview.fetchedAt,
             refreshIntervalSeconds: Math.max(1, Math.round(AppConfig.ranking_refresh_interval / MILLISECONDS_PER_SECOND)),

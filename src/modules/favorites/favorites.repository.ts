@@ -3,29 +3,6 @@ import { Database } from "../../core/models/Database.model";
 
 
 /*========*/
-/* CREATE */
-/*========*/
-/**
- * Creates the table storing the favorite teams of the users, unless it already exists.
- *
- * Favorites are stored per event because dossards are assigned again to other teams from one event to the next.
- */
-export async function createFavoritesTable(): Promise<void> {
-    await Database.execute({
-        text: `
-            CREATE TABLE IF NOT EXISTS favorites (
-                user_id    INTEGER     NOT NULL,
-                event_id   VARCHAR(64) NOT NULL,
-                dossard    VARCHAR(32) NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                PRIMARY KEY (user_id, event_id, dossard)
-            )
-        `,
-        values: [],
-    });
-}
-
-/*========*/
 /* SELECT */
 /*========*/
 /**
