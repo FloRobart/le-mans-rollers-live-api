@@ -5,8 +5,8 @@ import path from 'node:path';
 /* Fake secret files, read in place: the tests write nothing on the disk */
 const FIXTURES_DIRECTORY = path.join(__dirname, 'fixtures');
 
-const EXPECTED_URI_START = 'postgresql://le_mans_roller_live:';
-const EXPECTED_URI_END = '@le-mans-roller-live-database:5432/le_mans_roller_live';
+const EXPECTED_URI_START = 'postgresql://le_mans_rollers_live:';
+const EXPECTED_URI_END = '@le-mans-rollers-live-database:5432/le_mans_rollers_live';
 
 /**
  * Loads a fresh copy of AppConfig, because it reads the environment when it is imported.
@@ -31,9 +31,9 @@ describe('AppConfig', () => {
         delete process.env.DB_PASSWORD_FILE;
 
         process.env.DB_SCHEME = 'postgresql';
-        process.env.DB_USER = 'le_mans_roller_live';
-        process.env.DB_HOST = 'le-mans-roller-live-database';
-        process.env.DB_NAME = 'le_mans_roller_live';
+        process.env.DB_USER = 'le_mans_rollers_live';
+        process.env.DB_HOST = 'le-mans-rollers-live-database';
+        process.env.DB_NAME = 'le_mans_rollers_live';
 
         /* Without this mock, dotenv would read the password from the .env file of the developer */
         jest.doMock('dotenv', () => ({ config: jest.fn() }));

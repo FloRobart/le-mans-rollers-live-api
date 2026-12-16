@@ -80,7 +80,7 @@ La base de données PostgreSQL est facultative : sans elle (`DB_HOST` vide), l'�
 
 ## Avec la base de données
 
-La base se trouve dans le dépôt [le-mans-roller-live-database](https://github.com/FloRobart/le-mans-roller-live-database). Démarrer d'abord sa base de développement, depuis le dossier de ce dépôt-là : elle applique les migrations et crée le réseau `le-mans-roller-live-net`.
+La base se trouve dans le dépôt [le-mans-rollers-live-database](https://github.com/FloRobart/le-mans-rollers-live-database). Démarrer d'abord sa base de développement, depuis le dossier de ce dépôt-là : elle applique les migrations et crée le réseau `le-mans-rollers-live-net`.
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
@@ -98,25 +98,25 @@ Puis, depuis le dossier de l'API, au choix :
 
 ## Production
 
-En production, l'API est déployée par [le-mans-roller-live-wrapper](https://github.com/FloRobart/le-mans-roller-live-wrapper), avec la base de données et le reverse proxy Traefik, qui l'expose sur `https://api.le-mans-roller-live.florobart.fr`. Le `docker-compose.yml` de ce dépôt ne publie aucun port : le wrapper l'assemble avec les autres dépôts (voir son README).
+En production, l'API est déployée par [le-mans-rollers-live-wrapper](https://github.com/FloRobart/le-mans-rollers-live-wrapper), avec la base de données et le reverse proxy Traefik, qui l'expose sur `https://api.le-mans-rollers-live.florobart.fr`. Le `docker-compose.yml` de ce dépôt ne publie aucun port : le wrapper l'assemble avec les autres dépôts (voir son README).
 
-L'API s'y connecte avec le rôle `le_mans_roller_live_api`, qui peut seulement lire et écrire les lignes des tables. Son mot de passe est lu dans le fichier indiqué par `DB_PASSWORD_FILE`, et non dans une variable.
+L'API s'y connecte avec le rôle `le_mans_rollers_live_api`, qui peut seulement lire et écrire les lignes des tables. Son mot de passe est lu dans le fichier indiqué par `DB_PASSWORD_FILE`, et non dans une variable.
 
 Le wrapper déploie l'image `latest`. Pour publier une nouvelle version, depuis le dossier de ce dépôt :
 
 ```bash
-docker build -t florobart/le-mans-roller-live-api:<version> -t florobart/le-mans-roller-live-api:latest .
+docker build -t florobart/le-mans-rollers-live-api:<version> -t florobart/le-mans-rollers-live-api:latest .
 ```
 
 ```bash
-docker push --all-tags florobart/le-mans-roller-live-api
+docker push --all-tags florobart/le-mans-rollers-live-api
 ```
 
 # Base de données et historique
 
 ## Tables
 
-Les tables sont créées par les migrations du dépôt [le-mans-roller-live-database](https://github.com/FloRobart/le-mans-roller-live-database), qui décrit aussi leur contenu. L'API ne modifie jamais le schéma : un changement de table passe par une nouvelle migration dans ce dépôt.
+Les tables sont créées par les migrations du dépôt [le-mans-rollers-live-database](https://github.com/FloRobart/le-mans-rollers-live-database), qui décrit aussi leur contenu. L'API ne modifie jamais le schéma : un changement de table passe par une nouvelle migration dans ce dépôt.
 
 L'API se connecte à la base une seule fois, au démarrage. Si la base est indisponible à ce moment-là, les favoris et les éditions passées restent désactivés jusqu'au redémarrage de l'API. Si la base redémarre ensuite, il faut aussi redémarrer l'API : en production, le wrapper s'en charge quand c'est lui qui redémarre la base.
 

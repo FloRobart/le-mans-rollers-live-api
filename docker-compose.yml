@@ -1,9 +1,9 @@
 # Production only: no port is published, the API is only reachable through the Traefik reverse proxy.
-# The database comes from the le-mans-roller-live-database repository, through the le-mans-roller-live-database-net network.
+# The database comes from the le-mans-rollers-live-database repository, through the le-mans-rollers-live-database-net network.
 
 services:
-  le-mans-roller-live-api:
-    image: florobart/le-mans-roller-live-api:${API_VERSION:-latest}
+  le-mans-rollers-live-api:
+    image: florobart/le-mans-rollers-live-api:${API_VERSION:-latest}
     restart: unless-stopped
 
     # Forwards stop signals to Node and reaps zombie processes, which Node does not do as PID 1
@@ -28,10 +28,10 @@ services:
 
     networks:
       # Requests get in through this network, which only Traefik shares
-      - le-mans-roller-live-api-net
-      - le-mans-roller-live-database-net
+      - le-mans-rollers-live-api-net
+      - le-mans-rollers-live-database-net
       # Outgoing calls only: timing data of RaceResult and authentication server
-      - le-mans-roller-live-api-egress-net
+      - le-mans-rollers-live-api-egress-net
 
     # Privileges
     # NET_BIND_SERVICE is not needed: Docker allows unprivileged processes to bind port 80 inside a container
@@ -82,15 +82,15 @@ secrets:
     file: ./secrets/db_password
 
 networks:
-  le-mans-roller-live-api-net:
-    name: le-mans-roller-live-api-net
+  le-mans-rollers-live-api-net:
+    name: le-mans-rollers-live-api-net
     internal: true
 
-  # Same definition as in le-mans-roller-live-database: "name" makes both repositories join one network
-  le-mans-roller-live-database-net:
-    name: le-mans-roller-live-database-net
+  # Same definition as in le-mans-rollers-live-database: "name" makes both repositories join one network
+  le-mans-rollers-live-database-net:
+    name: le-mans-rollers-live-database-net
     internal: true
 
   # The API needs the outside, but a network with a gateway must not be shared with anyone
-  le-mans-roller-live-api-egress-net:
-    name: le-mans-roller-live-api-egress-net
+  le-mans-rollers-live-api-egress-net:
+    name: le-mans-rollers-live-api-egress-net

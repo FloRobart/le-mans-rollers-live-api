@@ -145,7 +145,7 @@ const raceTimeOrigin = parseDate(process.env.RACE_TIME_ORIGIN, '2026-06-27T00:00
 
 const config: AppConfigInterface = {
     /* Application configuration */
-    app_name: "Le Mans Roller Live API",
+    app_name: "Le Mans Rollers Live API",
     app_port: Number(process.env.APP_PORT) || 80,
     host_name: process.env.HOST_NAME || 'localhost',
     base_url: process.env.BASE_URL || 'http://localhost:' + (Number(process.env.APP_PORT) || 80),

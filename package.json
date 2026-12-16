@@ -14,14 +14,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FloRobart/le-mans-roller-live-api.git"
+    "url": "git+https://github.com/FloRobart/le-mans-rollers-live-api.git"
   },
   "author": "FloRobart",
   "license": "GNU GPL-3.0",
   "bugs": {
-    "url": "https://github.com/FloRobart/le-mans-roller-live-api/issues"
+    "url": "https://github.com/FloRobart/le-mans-rollers-live-api/issues"
   },
-  "homepage": "https://github.com/FloRobart/le-mans-roller-live-api#readme",
+  "homepage": "https://github.com/FloRobart/le-mans-rollers-live-api#readme",
   "devDependencies": {
     "@types/compression": "1.8.1",
     "@types/cors": "2.8.19",
