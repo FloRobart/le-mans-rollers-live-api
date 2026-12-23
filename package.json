@@ -1,6 +1,6 @@
 {
   "name": "Le Mans Rollers live API",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "API for the 24h rollers result",
   "main": "src/server.ts",
   "scripts": {
