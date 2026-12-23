@@ -3,6 +3,7 @@ import app from './app';
 import { Database } from './core/models/Database.model';
 import AppConfig from './config/AppConfig';
 import * as logger from './core/utils/logger';
+import { loadLiveEditionWithRetries } from './core/cron/load_live_edition.job';
 import { startSaveLiveResultsJob } from './core/cron/save_live_results.job';
 
 
@@ -15,25 +16,22 @@ const DATABASE_CONNECTION_TIMEOUT_MS = 5000;
  * Connects the server to the database storing the favorites of the users and the results of every edition.
  *
  * The live timing does not need the database: when it is unavailable the server still starts,
- * only the favorites and the past editions are disabled.
- * @returns True when the database is connected.
+ * only the favorites and the past editions are disabled, until the connection is established in the background.
  */
-async function connectDatabase(): Promise<boolean> {
+async function connectDatabase(): Promise<void> {
     if (!AppConfig.is_database_configured) {
         logger.warning("Database not configured : favorites and past editions are disabled");
-        return false;
+        return;
     }
 
     try {
         /* An unreachable database must not delay the start of the server for minutes */
-        const database = new Database({ connectionString: AppConfig.db_uri, connectionTimeoutMillis: DATABASE_CONNECTION_TIMEOUT_MS });
+        const database = new Database({ connectionString: AppConfig.db_uri, connectionTimeoutMillis: DATABASE_CONNECTION_TIMEOUT_MS, keepAlive: true });
         await database.connect();
         logger.success("Connected to database successfully");
-        return true;
     } catch (error) {
-        logger.error("Database unavailable : favorites and past editions are disabled");
+        logger.error("Database unavailable : favorites and past editions are disabled until it responds");
         logger.error(error);
-        return false;
     }
 }
 
@@ -43,13 +41,20 @@ async function connectDatabase(): Promise<boolean> {
     /*========================*/
     /* Connection to Database */
     /*========================*/
-    const isDatabaseConnected = await connectDatabase();
+    await connectDatabase();
+
+
+    /*=========================*/
+    /* Settings of the edition */
+    /*=========================*/
+    await loadLiveEditionWithRetries();
 
 
     /*===========================*/
     /* Saving of the live results */
     /*===========================*/
-    if (isDatabaseConnected) {
+    /* Started even when the database is unavailable: the results are saved as soon as it responds */
+    if (AppConfig.is_database_configured) {
         startSaveLiveResultsJob();
     }
 

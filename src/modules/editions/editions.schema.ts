@@ -1,5 +1,5 @@
 import { z } from "zod";
-import AppConfig from "../../config/AppConfig";
+import { getLiveEdition } from "../live_edition/live_edition.service";
 
 
 
@@ -72,7 +72,7 @@ export const storedEditionWithResultsSchema = z.object({
  * Without a year, the live edition is requested: the clients unaware of the history keep working.
  */
 export const editionYearExternalSchema = z.object({
-    year: editionYearSchema.shape.year.default(AppConfig.event_year),
+    year: editionYearSchema.shape.year.default(() => getLiveEdition().year),
 });
 
 /*----------*/

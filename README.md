@@ -118,23 +118,35 @@ docker push --all-tags florobart/le-mans-rollers-live-api
 
 Les tables sont créées par les migrations du dépôt [le-mans-rollers-live-database](https://github.com/FloRobart/le-mans-rollers-live-database), qui décrit aussi leur contenu. L'API ne modifie jamais le schéma : un changement de table passe par une nouvelle migration dans ce dépôt.
 
-L'API se connecte à la base une seule fois, au démarrage. Si la base est indisponible à ce moment-là, les favoris et les éditions passées restent désactivés jusqu'au redémarrage de l'API. Si la base redémarre ensuite, il faut aussi redémarrer l'API : en production, le wrapper s'en charge quand c'est lui qui redémarre la base.
+L'API se connecte à la base au démarrage. Si la base est indisponible à ce moment-là, ou si la connexion est coupée ensuite, l'API essaie de se reconnecter toutes les 5 secondes, sans redémarrage. En attendant, le classement en direct continue ; seuls les favoris, les éditions passées et l'enregistrement des résultats sont interrompus.
 
 ## Enregistrement des résultats
 
-- L'édition en direct est identifiée par l'année de `RACE_TIME_ORIGIN`.
+- L'édition en direct est identifiée par l'année du jour de la course.
+- Une semaine après le dernier passage enregistré, l'API n'interroge plus RaceResult : les résultats viennent uniquement de la base. Si aucun tour n'est enregistré, la course est supposée finir deux jours après le début du jour de la course. Les fournisseurs `mock` et `replay` ne sont pas concernés.
 - Toutes les `RESULTS_SAVE_INTERVAL` (1 minute par défaut, `0` pour désactiver), l'API enregistre les résultats en direct dans la base. Elle passe par le même cache que les clients : RaceResult ne reçoit pas plus de requêtes, et seules les lignes modifiées sont réécrites.
 - Les équipes ne sont jamais supprimées : un classement momentanément incomplet sur RaceResult n'efface rien. Les tours enregistrés après le dernier tour d'une équipe sont supprimés, car RaceResult renumérote les tours quand il retire un faux passage.
-- Les données des fournisseurs `mock` et `replay` sont enregistrées comme les autres, sous l'année de `RACE_TIME_ORIGIN` : à n'utiliser qu'avec une base de développement.
+- Les données des fournisseurs `mock` et `replay` sont enregistrées comme les autres, sous l'année du jour de la course : à n'utiliser qu'avec une base de développement.
 
 ## Lecture des résultats
 
 | Édition demandée | Source |
 | --- | --- |
-| En direct (sans `year`, ou l'année de `RACE_TIME_ORIGIN`) | RaceResult, puis les derniers résultats enregistrés si RaceResult ne répond pas. |
+| En direct (sans `year`, ou l'année de l'édition en direct) | RaceResult. Si le classement est en erreur, les derniers résultats enregistrés. Si seuls les tours sont en erreur, le classement en direct complété par les tours enregistrés. |
 | Passée | Base de données. Les résultats sont lus une seule fois puis gardés en mémoire. |
 
-Pour une nouvelle édition, il suffit de changer `EVENT_ID`, `RACE_TIME_ORIGIN` et les URL RaceResult : l'édition précédente reste consultable avec son année.
+La bascule vers la base est automatique, comme le retour à RaceResult dès qu'il répond de nouveau. Tant que l'API tourne, une liste déjà lue une fois reste servie depuis la mémoire : la base ne sert que si l'API n'a encore jamais pu la lire depuis son démarrage.
+
+## Passer à une nouvelle édition
+
+Un administrateur change l'édition en direct depuis l'application (Réglages > Administration > Édition en direct), sans redémarrer l'API : jour de la course, nom, identifiant des favoris et adresses RaceResult. Le jour et les adresses sont retrouvés à partir du numéro de l'épreuve sur RaceResult. L'édition précédente reste consultable avec son année. Tant que ce n'est pas fait, l'API reste sur la dernière édition, sans interroger RaceResult.
+
+- Les réglages sont enregistrés dans la table `live_edition` et remplacent alors `EVENT_ID`, `EVENT_NAME`, `RACE_TIME_ORIGIN`, `RACERESULT_RANKING_URL` et `RACERESULT_LAPS_URL`, qui ne servent plus que tant que cette table est vide.
+- Les administrateurs sont ceux de FlorAccess. L'API le vérifie à chaque requête `/admin/*`, en appelant avec le jeton de l'utilisateur la route `/admins/users/count` de FlorAccess, réservée aux administrateurs.
+- Corriger l'identifiant sans changer d'année conserve les favoris.
+- Le jour vient de la page de l'épreuve, le classement de la liste « Classement Général » (ou, à défaut, de la liste qui a les mêmes colonnes).
+- RaceResult ne donne plus les tours de toutes les équipes en une seule fois. L'adresse des tours est celle du détail d'une équipe, sans son `pid` : l'API ne relit que les équipes dont le classement a changé, 5 à la fois. Après un démarrage ou un changement d'édition, la première lecture de toutes les équipes prend quelques dizaines de secondes ; en attendant, les tours enregistrés sont utilisés.
+- Les réglages sont gardés en mémoire : l'API ne doit tourner qu'en un seul exemplaire.
 
 # Autheur
 

@@ -4,6 +4,11 @@ import { AppError } from './AppError.model';
 
 
 
+/* Short enough for a restarted database to be used again almost at once */
+const RECONNECTION_DELAY_MS = 5000;
+
+
+
 /*=========================*/
 /* Abstract Database Model */
 /*=========================*/
@@ -68,6 +73,9 @@ export abstract class ADatabase implements IDatabase {
 /*================*/
 /**
  * Database class to manage PostgreSQL connections and queries.
+ *
+ * The connection is opened again by itself when it is lost, or when the database was unavailable at first.
+ * Meanwhile, the queries fail at once with a 503 error.
  * @extends ADatabase
  * @method connect - Connects to the database.
  * @method close - Closes the database connection.
@@ -77,25 +85,24 @@ export abstract class ADatabase implements IDatabase {
  * const rows = await Database.execute({ text: 'SELECT * FROM mytable', values: [] });
  */
 export class Database extends ADatabase {
+    private static reconnectionTimer: NodeJS.Timeout | null = null;
+
     constructor(private dburi: string | object) { super(); }
 
     /**
-     * Connects the server to the database
+     * Connects the server to the database. After a failure, new attempts are made in the background.
      * @async
      * @param dburi The database URI
      * @example dburi = "postgresql://<user>:<password>@<host>:<port>/<db_name>"
      * @returns true if connected successfully, otherwise false
      */
     async connect(): Promise<void> {
+        if (Database.client) return;
+
         try {
-            if (Database.client) return;
-            Database.client = new pg.Client(this.dburi);
-            await Database.client.connect();
-            Database.client.on('error', (error: Error) => logger.error('DATABASE ERROR :', error));
-            Database.client.on('end', () => logger.info('DATABASE CONNECTION CLOSED'));
+            await this.openConnection();
         } catch (error) {
-            /* A client that failed to connect cannot be reused: the next attempt needs a new one */
-            Database.client = null;
+            this.scheduleReconnection();
             throw new AppError('Database connection failed');
         }
     }
@@ -106,12 +113,65 @@ export class Database extends ADatabase {
      * @returns boolean true if the connection was closed successfully, otherwise false
      */
     async close(): Promise<void> {
+        if (Database.reconnectionTimer) {
+            clearTimeout(Database.reconnectionTimer);
+            Database.reconnectionTimer = null;
+        }
+
+        const client = Database.client;
+        if (!client) return;
+
+        /* Forgotten first, so that this wanted disconnection is not taken for a lost connection */
+        Database.client = null;
+
         try {
-            if (!Database.client) return;
-            await Database.client.end();
-            Database.client = null;
+            await client.end();
         } catch (error) {
             throw new AppError('Database disconnection failed');
+        }
+    }
+
+    /**
+     * Opens a new connection. A client whose connection is lost cannot be used again: each attempt needs a new one.
+     */
+    private async openConnection(): Promise<void> {
+        const client = new pg.Client(this.dburi);
+
+        /* Without this listener, a lost connection would stop the whole application */
+        client.on('error', (error: Error) => logger.error('DATABASE ERROR :', error.message));
+        client.on('end', () => this.handleConnectionEnd(client));
+
+        await client.connect();
+        Database.client = client;
+    }
+
+    private handleConnectionEnd(client: pg.Client): void {
+        logger.info('DATABASE CONNECTION CLOSED');
+
+        const isConnectionLost = Database.client === client;
+        if (isConnectionLost) {
+            Database.client = null;
+            this.scheduleReconnection();
+        }
+    }
+
+    /**
+     * Tries to connect again after a delay, as many times as needed.
+     */
+    private scheduleReconnection(): void {
+        if (Database.reconnectionTimer) return;
+
+        Database.reconnectionTimer = setTimeout(() => this.reconnect(), RECONNECTION_DELAY_MS);
+    }
+
+    private async reconnect(): Promise<void> {
+        Database.reconnectionTimer = null;
+
+        try {
+            await this.connect();
+            logger.success('Reconnected to database successfully');
+        } catch {
+            /* Not logged: the loss of the connection already was, and connect() scheduled the next attempt */
         }
     }
 }

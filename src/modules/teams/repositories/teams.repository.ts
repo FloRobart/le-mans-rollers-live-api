@@ -1,3 +1,4 @@
+import type { liveEdition } from "../../live_edition/live_edition.types";
 import type { teamsSnapshot } from "../teams.types";
 
 import AppConfig, { type DataProvider } from "../../../config/AppConfig";
@@ -27,14 +28,20 @@ export interface TeamsRepository {
 
 /**
  * Builds the repository matching the timing data source selected in the configuration.
+ * @param liveEdition The live edition to read.
  * @param dataProvider The timing data source to use.
  * @returns The repository reading the timing data from this source.
  */
-export function createTeamsRepository(dataProvider: DataProvider = AppConfig.data_provider): TeamsRepository {
+export function createTeamsRepository(
+    liveEdition: liveEdition,
+    dataProvider: DataProvider = AppConfig.data_provider,
+): TeamsRepository {
+    const { raceTimeOrigin, rankingUrl, lapsUrl } = liveEdition;
+
     const repositoryBuilders: { [provider in DataProvider]: () => TeamsRepository } = {
-        mock: () => new TeamsMockRepository(),
-        replay: () => new TeamsReplayRepository(),
-        raceresult: () => new TeamsRaceresultRepository(),
+        mock: () => new TeamsMockRepository(undefined, raceTimeOrigin),
+        replay: () => new TeamsReplayRepository(undefined, undefined, raceTimeOrigin),
+        raceresult: () => new TeamsRaceresultRepository({ timeOrigin: raceTimeOrigin, rankingUrl, lapsUrl }),
     };
 
     return repositoryBuilders[dataProvider]();

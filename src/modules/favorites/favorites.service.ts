@@ -1,8 +1,8 @@
 import type { favorites } from "./favorites.types";
 
 import { ZodError } from "zod";
-import AppConfig from "../../config/AppConfig";
 import { AppError } from "../../core/models/AppError.model";
+import { getLiveEdition } from "../live_edition/live_edition.service";
 import { favoritesSchema } from "./favorites.schema";
 
 import * as Repository from "./favorites.repository";
@@ -25,7 +25,7 @@ const MAXIMUM_FAVORITES_PER_USER = 100;
  */
 export async function selectFavorites(userId: number): Promise<favorites> {
     try {
-        const dossards = await Repository.selectFavoriteDossards(userId, AppConfig.event_id);
+        const dossards = await Repository.selectFavoriteDossards(userId, getLiveEdition().eventId);
 
         return favoritesSchema.parse({ dossards });
     } catch (error) {
@@ -43,7 +43,7 @@ export async function selectFavorites(userId: number): Promise<favorites> {
  * @throws AppError with status 400 if the user already has the maximum number of favorites.
  */
 export async function insertFavorite(userId: number, dossard: string): Promise<void> {
-    const dossards = await Repository.selectFavoriteDossards(userId, AppConfig.event_id);
+    const dossards = await Repository.selectFavoriteDossards(userId, getLiveEdition().eventId);
     if (dossards.includes(dossard)) {
         return;
     }
@@ -52,7 +52,7 @@ export async function insertFavorite(userId: number, dossard: string): Promise<v
         throw new AppError(`A user cannot have more than ${MAXIMUM_FAVORITES_PER_USER} favorites`, 400);
     }
 
-    await Repository.insertFavorite(userId, AppConfig.event_id, dossard);
+    await Repository.insertFavorite(userId, getLiveEdition().eventId, dossard);
 }
 
 /*========*/
@@ -64,5 +64,5 @@ export async function insertFavorite(userId: number, dossard: string): Promise<v
  * @param dossard The dossard of the team.
  */
 export async function deleteFavorite(userId: number, dossard: string): Promise<void> {
-    await Repository.deleteFavorite(userId, AppConfig.event_id, dossard);
+    await Repository.deleteFavorite(userId, getLiveEdition().eventId, dossard);
 }

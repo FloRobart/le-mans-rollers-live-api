@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import AppConfig from "../../../config/AppConfig";
-import { TeamsRaceresultRepository } from "./teams.raceresult.repository";
+import type { lapClocksByPidTeam } from "./teams.raceresult.laps_reader";
+import { parseLapsList, TeamsRaceresultRepository } from "./teams.raceresult.repository";
 
 
 
@@ -36,8 +37,8 @@ export class TeamsMockRepository extends TeamsRaceresultRepository {
         return readJsonFile(this.files.rankingFile);
     }
 
-    protected fetchLapsList(): Promise<unknown> {
-        return readJsonFile(this.files.lapsFile);
+    protected async loadLapClocks(): Promise<lapClocksByPidTeam> {
+        return parseLapsList(await readJsonFile(this.files.lapsFile));
     }
 }
 

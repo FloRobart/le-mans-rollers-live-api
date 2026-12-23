@@ -42,6 +42,13 @@ export const teamLapDatabaseSchema = z.object({
     lap_time_ms: z.number().int().nullable(),
 });
 
+/**
+ * Zod schema for validating the last passage of an edition, null while no lap is stored.
+ */
+export const lastPassageDatabaseSchema = z.object({
+    last_passage_at: z.date().nullable(),
+});
+
 /*======================*/
 /* Database to Internal */
 /*======================*/

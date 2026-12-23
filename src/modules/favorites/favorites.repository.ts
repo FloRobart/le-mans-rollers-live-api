@@ -37,6 +37,32 @@ export async function insertFavorite(userId: number, eventId: string, dossard: s
 }
 
 /*========*/
+/* UPDATE */
+/*========*/
+/**
+ * Moves the favorites of every user from an event identifier to another one.
+ *
+ * A favorite already stored under the new identifier is left as is.
+ * @param previousEventId The identifier the favorites are stored under.
+ * @param newEventId The identifier to store them under.
+ */
+export async function updateFavoritesEventId(previousEventId: string, newEventId: string): Promise<void> {
+    await Database.execute({
+        text: `
+            UPDATE favorites
+            SET event_id = $2
+            WHERE event_id = $1
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM favorites AS moved
+                  WHERE moved.event_id = $2 AND moved.user_id = favorites.user_id AND moved.dossard = favorites.dossard
+              )
+        `,
+        values: [previousEventId, newEventId],
+    });
+}
+
+/*========*/
 /* DELETE */
 /*========*/
 /**
