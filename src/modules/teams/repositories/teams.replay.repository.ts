@@ -29,12 +29,14 @@ export class TeamsReplayRepository extends TeamsMockRepository {
     /**
      * @param startOffsetMs Race time already elapsed when the replay begins.
      * @param files Captures of the RaceResult lists to replay.
+     * @param timeOrigin Real date matching 00:00:00 on the clock of the timing system.
      */
     constructor(
         private readonly startOffsetMs: number = AppConfig.replay_start_offset,
         files?: mockFiles,
+        timeOrigin?: Date,
     ) {
-        super(files);
+        super(files, timeOrigin);
     }
 
     async selectSnapshot(): Promise<teamsSnapshot> {
@@ -81,6 +83,7 @@ export class TeamsReplayRepository extends TeamsMockRepository {
             races: shiftRaces(recordedSnapshot.races, shiftMs),
             teams: rankTeams(replayedTeams, recordedSnapshot.races),
             lapsByPidTeam: lapsByPidTeam,
+            areLapsAvailable: recordedSnapshot.areLapsAvailable,
         };
     }
 }

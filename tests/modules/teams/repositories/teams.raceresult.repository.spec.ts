@@ -1,4 +1,4 @@
-import { TeamsRaceresultRepository } from '@/modules/teams/repositories/teams.raceresult.repository';
+import { parseLapsList, TeamsRaceresultRepository } from '@/modules/teams/repositories/teams.raceresult.repository';
 
 const TIME_ORIGIN = new Date('2026-06-27T00:00:00Z');
 const FLAG = '[img:https://chronoconsult.fr/resultat/flags/fr_black.png]';
@@ -19,12 +19,12 @@ class InMemoryRaceresultRepository extends TeamsRaceresultRepository {
         return this.rankingList;
     }
 
-    protected async fetchLapsList(): Promise<unknown> {
+    protected async loadLapClocks(): ReturnType<TeamsRaceresultRepository['loadLapClocks']> {
         if (this.lapsList instanceof Error) {
             throw this.lapsList;
         }
 
-        return this.lapsList;
+        return parseLapsList(this.lapsList);
     }
 }
 
@@ -89,6 +89,13 @@ describe('TeamsRaceresultRepository', () => {
         expect(snapshot.teams).toHaveLength(2);
         expect(snapshot.races).toEqual([{ id: '24H', startAt: null }]);
         expect(snapshot.lapsByPidTeam.get('1')).toEqual([]);
+        expect(snapshot.areLapsAvailable).toBe(false);
+    });
+
+    it('tells that the laps are available when the laps list is empty', async () => {
+        const repository = new InMemoryRaceresultRepository(rankingList, { data: [] });
+
+        expect((await repository.selectSnapshot()).areLapsAvailable).toBe(true);
     });
 
     it('uses the configured start of a race when the laps list is unavailable', async () => {

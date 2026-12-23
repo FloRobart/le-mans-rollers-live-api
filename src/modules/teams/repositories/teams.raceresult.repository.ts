@@ -8,6 +8,7 @@ import { TimedCache } from "../../../core/models/TimedCache.model";
 import * as logger from "../../../core/utils/logger";
 import { median } from "../../../core/utils/statistics";
 import { lapRaceresultToClockSchema, listRaceresultSchema, teamRaceresultToInternalSchema } from "../schemas/teams.raceresult.schema";
+import { RaceresultLapsReader, type lapClocksByPidTeam } from "./teams.raceresult.laps_reader";
 
 
 
@@ -18,7 +19,6 @@ const UPSTREAM_MAXIMUM_RESPONSE_BYTES = 20 * 1024 * 1024;
 const NO_LAP_CLOCKS: lapClocksByPidTeam = new Map();
 
 type rankingList = { fetchedAt: Date; teams: teamRanking[] };
-type lapClocksByPidTeam = Map<string, lapClockRaceresult[]>;
 
 /**
  * Lap on the clock of the timing system, once the quirks of RaceResult are fixed.
@@ -28,6 +28,9 @@ type normalizedLapClock = { lapNumber: number; passageClockMs: number; lapTimeMs
 export type raceresultRepositoryOptions = {
     /** Real date matching 00:00:00 on the clock of the timing system. */
     timeOrigin: Date;
+    rankingUrl: string;
+    /** Address of the detail of a team, without its pid. */
+    lapsUrl: string;
     /** Start of each race on the clock of the timing system, used when it cannot be deduced from the laps. */
     raceStartClocks: Map<string, number>;
     rankingTimeToLiveMs: number;
@@ -39,12 +42,14 @@ export type raceresultRepositoryOptions = {
 /**
  * Repository reading the timing data from the RaceResult servers.
  *
- * Two lists are fetched: the ranking, small and refreshed often, and the laps of every team, heavy and
- * refreshed less often. Both are cached, so the RaceResult servers receive the same number of requests
+ * Two sources are read: the ranking, small and refreshed often, and the detail of the teams which completed
+ * a lap, refreshed less often. Both are cached, so the RaceResult servers receive the same number of requests
  * whatever the number of clients of this API.
  */
 export class TeamsRaceresultRepository implements TeamsRepository {
     private readonly timeOrigin: Date;
+    private readonly rankingUrl: string;
+    private readonly lapsReader: RaceresultLapsReader;
     private readonly configuredRaceStartClocks: Map<string, number>;
     private readonly rankingCache: TimedCache<rankingList>;
     private readonly lapsCache: TimedCache<lapClocksByPidTeam>;
@@ -52,6 +57,8 @@ export class TeamsRaceresultRepository implements TeamsRepository {
 
     constructor(options: Partial<raceresultRepositoryOptions> = {}) {
         this.timeOrigin = options.timeOrigin ?? AppConfig.race_time_origin;
+        this.rankingUrl = options.rankingUrl ?? AppConfig.raceresult_ranking_url;
+        this.lapsReader = new RaceresultLapsReader(options.lapsUrl ?? AppConfig.raceresult_laps_url);
         this.configuredRaceStartClocks = options.raceStartClocks ?? AppConfig.race_start_clocks;
 
         this.rankingCache = new TimedCache(
@@ -90,14 +97,16 @@ export class TeamsRaceresultRepository implements TeamsRepository {
      * Fetches the raw ranking list. Overridden by the repositories reading RaceResult data from another place.
      */
     protected fetchRankingList(): Promise<unknown> {
-        return fetchRaceresultList(AppConfig.raceresult_ranking_url, "ranking");
+        return fetchRankingList(this.rankingUrl);
     }
 
     /**
-     * Fetches the raw laps list. Overridden by the repositories reading RaceResult data from another place.
+     * Loads the laps of every team. Overridden by the repositories reading RaceResult data from another place.
      */
-    protected fetchLapsList(): Promise<unknown> {
-        return fetchRaceresultList(AppConfig.raceresult_laps_url, "laps");
+    protected async loadLapClocks(): Promise<lapClocksByPidTeam> {
+        const { teams } = await this.rankingCache.get();
+
+        return this.lapsReader.selectLapClocks(teams);
     }
 
     /*=========*/
@@ -112,16 +121,6 @@ export class TeamsRaceresultRepository implements TeamsRepository {
 
         return { fetchedAt: new Date(), teams };
     }
-
-    private async loadLapClocks(): Promise<lapClocksByPidTeam> {
-        const list = listRaceresultSchema.parse(await this.fetchLapsList());
-
-        const lapClocks = Object.values(list.data).flatMap((rows) => {
-            return parseRows(rows, (row) => lapRaceresultToClockSchema.parse(row), "laps");
-        });
-
-        return groupLapClocksByPidTeam(lapClocks);
-    }
 }
 
 
@@ -129,9 +128,9 @@ export class TeamsRaceresultRepository implements TeamsRepository {
 /*==========*/
 /* Fetching */
 /*==========*/
-async function fetchRaceresultList(url: string, listName: string): Promise<unknown> {
+async function fetchRankingList(url: string): Promise<unknown> {
     if (!url) {
-        throw new AppError(`The RaceResult URL of the ${listName} list is not configured`, 500);
+        throw new AppError("The RaceResult URL of the ranking list is not configured", 500);
     }
 
     const response = await axios.get(url, {
@@ -141,6 +140,21 @@ async function fetchRaceresultList(url: string, listName: string): Promise<unkno
     });
 
     return response.data;
+}
+
+/**
+ * Reads the laps of every team from a single list.
+ *
+ * RaceResult does not provide this list anymore: only the files captured in 2026 have this format.
+ */
+export function parseLapsList(rawList: unknown): lapClocksByPidTeam {
+    const list = listRaceresultSchema.parse(rawList);
+
+    const lapClocks = Object.values(list.data).flatMap((rows) => {
+        return parseRows(rows, (row) => lapRaceresultToClockSchema.parse(row), "laps");
+    });
+
+    return groupLapClocksByPidTeam(lapClocks);
 }
 
 /**
@@ -208,6 +222,7 @@ function buildSnapshot(
     const toDate = (clockMs: number) => new Date(timeOrigin.getTime() + clockMs);
 
     const lapsByPidTeam = new Map<string, lap[]>();
+    const areLapsAvailable = lapClocksByPidTeam !== NO_LAP_CLOCKS;
     for (const team of ranking.teams) {
         const lapClocks = lapClocksByPidTeam.get(team.pidTeam) ?? [];
         const raceStartClockMs = raceStartClocks.get(team.race) ?? null;
@@ -228,7 +243,7 @@ function buildSnapshot(
         return { id: raceId, startAt: raceStartClockMs === undefined ? null : toDate(raceStartClockMs) };
     });
 
-    return { fetchedAt: ranking.fetchedAt, races, teams: ranking.teams, lapsByPidTeam };
+    return { fetchedAt: ranking.fetchedAt, races, teams: ranking.teams, lapsByPidTeam, areLapsAvailable };
 }
 
 /**

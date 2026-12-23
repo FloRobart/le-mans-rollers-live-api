@@ -14,6 +14,8 @@ import editionsRoutes from './modules/editions/editions.routes';
 import eventRoutes from './modules/event/event.routes';
 import teamsRoutes from './modules/teams/teams.routes';
 import favoritesRoutes from './modules/favorites/favorites.routes';
+import liveEditionRoutes from './modules/live_edition/live_edition.routes';
+import { adminValidator } from './core/middlewares/admin_validator.middleware';
 import { authorizationValidator } from './core/middlewares/auth_validator.middleware';
 import { noStoreCacheControl, publicCacheControl } from './core/middlewares/cache_control.middleware';
 import { responseCache } from './core/middlewares/response_cache.middleware';
@@ -119,6 +121,9 @@ app.use('/teams', publicCacheControl(TIMING_DATA_MAX_AGE_SECONDS), responseCache
 
 /* Authenticated Routes */
 app.use('/favorites', noStoreCacheControl, authorizationValidator, favoritesRoutes);
+
+/* Administrators Routes */
+app.use('/admin/live-edition', noStoreCacheControl, adminValidator, liveEditionRoutes);
 
 
 /* Default Route Handler (404) */

@@ -71,6 +71,8 @@ export type teamsSnapshot = {
     races: race[];
     teams: teamRanking[];
     lapsByPidTeam: Map<string, lap[]>;
+    /** False when the data source provided the ranking but not the laps: a team without lap may then have completed some. */
+    areLapsAvailable: boolean;
 };
 
 /**
@@ -95,3 +97,15 @@ export type lapRaceresult = z.infer<typeof RaceresultSchemas.lapRaceresultSchema
 export type listRaceresult = z.infer<typeof RaceresultSchemas.listRaceresultSchema>;
 
 export type lapClockRaceresult = z.infer<typeof RaceresultSchemas.lapClockRaceresultSchema>;
+
+/**
+ * What the timing system currently provides for the live edition.
+ * - available: the ranking and the laps.
+ * - lapsUnavailable: the ranking only.
+ * - unavailable: nothing.
+ * - over: the event ended long enough ago for the timing system not to be read anymore.
+ */
+export type liveTimingStatus = {
+    timingState: "available" | "lapsUnavailable" | "unavailable" | "over";
+    teamsCount: number;
+};

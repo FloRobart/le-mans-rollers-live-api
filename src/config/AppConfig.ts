@@ -27,10 +27,9 @@ interface AppConfigInterface {
     readonly app_env: string;
     readonly log_format: string;
 
-    /* Event */
+    /* Event, until an administrator saves the settings of the live edition */
     readonly event_id: string;
     readonly event_name: string;
-    readonly event_year: number;
 
     /* Timing data */
     readonly data_provider: DataProvider;
@@ -141,8 +140,6 @@ function readSecret(name: string): string {
 
 
 
-const raceTimeOrigin = parseDate(process.env.RACE_TIME_ORIGIN, '2026-06-27T00:00:00+02:00');
-
 const config: AppConfigInterface = {
     /* Application configuration */
     app_name: "Le Mans Rollers Live API",
@@ -156,12 +153,9 @@ const config: AppConfigInterface = {
     event_id: process.env.EVENT_ID || 'event',
     event_name: process.env.EVENT_NAME || '24 Heures Rollers',
 
-    /* The edition is identified by the year of its race day, which has to be configured anyway for the live timing */
-    event_year: raceTimeOrigin.getUTCFullYear(),
-
     /* Timing data */
     data_provider: parseDataProvider(process.env.DATA_PROVIDER),
-    race_time_origin: raceTimeOrigin,
+    race_time_origin: parseDate(process.env.RACE_TIME_ORIGIN, '2026-07-11T00:00:00+02:00'),
     race_start_clocks: parseRaceStartClocks(process.env.RACE_START_CLOCKS),
     ranking_refresh_interval: parseDuration(process.env.RANKING_REFRESH_INTERVAL, '10s'),
     laps_refresh_interval: parseDuration(process.env.LAPS_REFRESH_INTERVAL, '30s'),

@@ -56,6 +56,22 @@ export const listRaceresultSchema = z.object({
 });
 
 /**
+ * Zod schema for validating the detail of a team, limited to its lists.
+ *
+ * The rows of the laps list have the format of lapRaceresultSchema.
+ */
+export const teamViewRaceresultSchema = z.object({
+    Data: z.object({
+        Data: z.object({
+            Lists: z.record(z.string(), z.object({
+                DataFields: z.array(z.string()),
+                Data: z.array(z.unknown()).nullable(),
+            })).nullable(),
+        }),
+    }),
+});
+
+/**
  * Zod schema for a lap expressed on the clock of the timing system.
  *
  * The clock counts the milliseconds elapsed since the time origin of the event,
