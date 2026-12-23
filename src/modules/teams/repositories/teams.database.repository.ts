@@ -2,6 +2,7 @@ import type { lap, race, teamRanking, teamsSnapshot } from "../teams.types";
 
 import { Database } from "../../../core/models/Database.model";
 import {
+    lastPassageDatabaseSchema,
     raceDatabaseToInternalSchema,
     teamLapDatabaseToInternalSchema,
     teamRankingDatabaseToInternalSchema,
@@ -38,6 +39,20 @@ export class TeamsDatabaseRepository {
         }
 
         return this.loadSnapshot(editionYear, resultsFetchedAt);
+    }
+
+    /**
+     * Retrieves the last time a team crossed the line during an edition.
+     * @param editionYear The year of the edition.
+     * @returns A promise that resolves to the date of the last passage, or null when no lap is stored.
+     */
+    async selectLastPassageAt(editionYear: number): Promise<Date | null> {
+        const rows = await Database.execute({
+            text: "SELECT MAX(passage_at) AS last_passage_at FROM laps WHERE edition_year = $1",
+            values: [editionYear],
+        });
+
+        return lastPassageDatabaseSchema.parse(rows[0]).last_passage_at;
     }
 
     /*========*/
@@ -90,7 +105,7 @@ async function readSnapshot(editionYear: number, resultsFetchedAt: Date): Promis
     const teams = await selectTeams(editionYear);
     const lapsByPidTeam = await selectLapsByPidTeam(editionYear);
 
-    return { fetchedAt: resultsFetchedAt, races, teams, lapsByPidTeam };
+    return { fetchedAt: resultsFetchedAt, races, teams, lapsByPidTeam, areLapsAvailable: true };
 }
 
 async function selectRaces(editionYear: number): Promise<race[]> {

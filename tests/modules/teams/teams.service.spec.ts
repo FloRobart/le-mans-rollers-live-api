@@ -1,9 +1,11 @@
 import type { teamsSnapshot } from '@/modules/teams/teams.types';
 
+import AppConfig from '@/config/AppConfig';
 import { AppError } from '@/core/models/AppError.model';
 import { TeamsDatabaseRepository } from '@/modules/teams/repositories/teams.database.repository';
 import { TeamsRaceresultRepository } from '@/modules/teams/repositories/teams.raceresult.repository';
 import * as EditionsService from '@/modules/editions/editions.service';
+import * as LiveEditionService from '@/modules/live_edition/live_edition.service';
 import * as Service from '@/modules/teams/teams.service';
 
 /* The service reads the small test files configured in tests/setup.ts */
@@ -39,6 +41,7 @@ function buildSavedSnapshot(fetchedAt: Date): teamsSnapshot {
             { lapNumber: 1, passageAt: new Date('2025-06-28T16:05:00Z'), lapTimeMs: 300_000 },
             { lapNumber: 2, passageAt: new Date('2025-06-28T16:10:00Z'), lapTimeMs: 300_000 },
         ]]]),
+        areLapsAvailable: true,
     };
 }
 
@@ -229,6 +232,49 @@ describe('live edition', () => {
 
         await expect(Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined)).rejects.toBe(liveError);
     });
+
+    /**
+     * Makes the timing system provide the ranking of the saved team, one lap further, without any lap.
+     */
+    function mockLiveRankingWithoutLaps(): teamsSnapshot {
+        const savedSnapshot = buildSavedSnapshot(new Date('2026-06-28T10:01:00Z'));
+        const liveSnapshot: teamsSnapshot = {
+            ...savedSnapshot,
+            races: [{ id: '24H', startAt: null }],
+            teams: [{ ...savedSnapshot.teams[0], lapsCount: 3, totalTimeMs: 900_000 }],
+            lapsByPidTeam: new Map([['4242', []]]),
+            areLapsAvailable: false,
+        };
+        jest.spyOn(TeamsRaceresultRepository.prototype, 'selectSnapshot').mockResolvedValue(liveSnapshot);
+
+        return liveSnapshot;
+    }
+
+    it('completes the live ranking with the saved laps when only the laps are unavailable', async () => {
+        const liveSnapshot = mockLiveRankingWithoutLaps();
+        mockSavedResults(LIVE_YEAR, new Date('2026-06-28T10:00:00Z'));
+
+        const team = await Service.selectTeamByDossard(LIVE_YEAR, '42');
+        const overview = await Service.selectTeamsOverview(LIVE_YEAR);
+
+        expect(team.lapsCount).toBe(3);
+        expect(team.laps).toHaveLength(2);
+        expect(team.bestLapTimeMs).toBe(300_000);
+        /* Deduced from the saved start of the race, as the third lap is not saved yet */
+        expect(team.lastPassageAt).toEqual(new Date('2025-06-28T16:15:00Z'));
+        expect(overview.fetchedAt).toEqual(liveSnapshot.fetchedAt);
+        expect(overview.races[0].startAt).toEqual(new Date('2025-06-28T16:00:00Z'));
+    });
+
+    it('keeps the live ranking when neither the laps nor the saved results are available', async () => {
+        mockLiveRankingWithoutLaps();
+        jest.spyOn(EditionsService, 'selectStoredEditionWithResults').mockRejectedValue(new AppError('Edition not found', 404));
+
+        const team = await Service.selectTeamByDossard(LIVE_YEAR, '42');
+
+        expect(team.lapsCount).toBe(3);
+        expect(team.laps).toEqual([]);
+    });
 });
 
 describe('saveLiveResults', () => {
@@ -262,7 +308,7 @@ describe('saveLiveResults', () => {
         await Service.saveLiveResults();
 
         expect(upsertSnapshot).toHaveBeenCalledWith(LIVE_YEAR, liveSnapshot);
-        expect(updateResultsFetchedAt).toHaveBeenCalledWith(liveSnapshot.fetchedAt);
+        expect(updateResultsFetchedAt).toHaveBeenCalledWith(expect.objectContaining({ year: LIVE_YEAR }), liveSnapshot.fetchedAt);
         expect(insertLiveEdition.mock.invocationCallOrder[0]).toBeLessThan(upsertSnapshot.mock.invocationCallOrder[0]);
         expect(upsertSnapshot.mock.invocationCallOrder[0]).toBeLessThan(updateResultsFetchedAt.mock.invocationCallOrder[0]);
     });
@@ -285,5 +331,105 @@ describe('saveLiveResults', () => {
 
         expect(upsertSnapshot).toHaveBeenCalledTimes(2);
         expect(updateResultsFetchedAt).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('end of the timing', () => {
+    const LAST_PASSAGE = new Date('2026-06-28T10:07:41Z');
+
+    let selectLiveSnapshot: jest.SpyInstance;
+    let selectLastPassageAt: jest.SpyInstance;
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.replaceProperty(AppConfig, 'data_provider', 'raceresult');
+        jest.replaceProperty(AppConfig, 'is_database_configured', true);
+
+        selectLiveSnapshot = jest.spyOn(TeamsRaceresultRepository.prototype, 'selectSnapshot')
+            .mockResolvedValue(buildSavedSnapshot(new Date('2026-06-28T10:00:00Z')));
+        selectLastPassageAt = jest.spyOn(TeamsDatabaseRepository.prototype, 'selectLastPassageAt').mockResolvedValue(LAST_PASSAGE);
+        mockSavedResults(LIVE_YEAR, LAST_PASSAGE);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        jest.useRealTimers();
+    });
+
+    it('reads the timing system without querying the last passage during the event', async () => {
+        jest.setSystemTime(new Date('2026-06-28T09:00:00Z'));
+
+        await Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined);
+
+        expect(selectLiveSnapshot).toHaveBeenCalled();
+        expect(selectLastPassageAt).not.toHaveBeenCalled();
+    });
+
+    it('still reads the timing system less than a week after the last passage', async () => {
+        jest.setSystemTime(new Date('2026-07-05T10:07:00Z'));
+
+        await Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined);
+
+        expect(selectLiveSnapshot).toHaveBeenCalled();
+    });
+
+    it('uses the day of the event when the last passage is unknown', async () => {
+        selectLastPassageAt.mockRejectedValue(new AppError('Database not connected', 503));
+        jest.setSystemTime(new Date('2026-07-05T21:00:00Z'));
+
+        await Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined);
+
+        expect(selectLiveSnapshot).toHaveBeenCalled();
+    });
+
+    /* Last test on this edition: the service remembers that its timing is over */
+    it('only reads the saved results a week after the last passage', async () => {
+        const insertLiveEdition = jest.spyOn(EditionsService, 'insertLiveEdition').mockResolvedValue(undefined);
+        jest.spyOn(LiveEditionService, 'loadLiveEdition').mockResolvedValue(undefined);
+        jest.setSystemTime(new Date('2026-07-05T10:08:00Z'));
+
+        const { data } = await Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined);
+        await Service.saveLiveResults();
+
+        expect(data.map((team) => team.dossard)).toEqual(['42']);
+        expect(selectLiveSnapshot).not.toHaveBeenCalled();
+        expect(insertLiveEdition).not.toHaveBeenCalled();
+    });
+});
+
+describe('change of the live edition', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('drops everything read for the previous edition', async () => {
+        const previousEdition = LiveEditionService.getLiveEdition();
+        const getLiveEdition = jest.spyOn(LiveEditionService, 'getLiveEdition').mockReturnValue(previousEdition);
+        jest.spyOn(EditionsService, 'selectStoredEditionWithResults').mockRejectedValue(new AppError('Edition not found', 404));
+        await Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined);
+
+        getLiveEdition.mockReturnValue({
+            ...previousEdition,
+            year: 2027,
+            raceDate: '2027-06-26',
+            raceTimeOrigin: new Date('2027-06-25T22:00:00Z'),
+        });
+
+        /* The previous edition is now read from the database, the new one from the timing system */
+        await expect(Service.selectTeams(LIVE_YEAR, undefined, undefined, undefined)).rejects.toMatchObject({ httpStatus: 404 });
+        const team = await Service.selectTeamByDossard(2027, '1');
+        expect(team.lastPassageAt).toEqual(new Date('2027-06-27T12:05:48.210+02:00'));
+    });
+
+    it('tells what the timing system provides', async () => {
+        const selectSnapshot = jest.spyOn(TeamsRaceresultRepository.prototype, 'selectSnapshot');
+
+        expect(await Service.selectLiveTimingStatus()).toEqual({ timingState: 'available', teamsCount: 6 });
+
+        selectSnapshot.mockResolvedValue({ ...buildSavedSnapshot(new Date()), areLapsAvailable: false });
+        expect(await Service.selectLiveTimingStatus()).toEqual({ timingState: 'lapsUnavailable', teamsCount: 1 });
+
+        selectSnapshot.mockRejectedValue(new AppError('Timing data is temporarily unavailable', 503));
+        expect(await Service.selectLiveTimingStatus()).toEqual({ timingState: 'unavailable', teamsCount: 0 });
     });
 });

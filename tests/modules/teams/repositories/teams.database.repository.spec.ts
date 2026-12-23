@@ -46,6 +46,7 @@ function buildLiveSnapshot(): teamsSnapshot {
             ]],
             ['102', []],
         ]),
+        areLapsAvailable: true,
     };
 }
 

@@ -1,9 +1,11 @@
+import type { liveEdition } from "../live_edition/live_edition.types";
 import type { edition, editions, storedEdition, storedEditionWithResults } from "./editions.types";
 
 import { ZodError } from "zod";
 import AppConfig from "../../config/AppConfig";
 import { AppError } from "../../core/models/AppError.model";
 import * as logger from "../../core/utils/logger";
+import { getLiveEdition } from "../live_edition/live_edition.service";
 import { editionSchema, editionsSchema, storedEditionWithResultsSchema } from "./editions.schema";
 
 import * as Repository from "./editions.repository";
@@ -23,8 +25,9 @@ import * as Repository from "./editions.repository";
 export async function selectEditions(): Promise<editions> {
     try {
         const storedEditions = await selectStoredEditionsIfAvailable();
+        const liveYear = getLiveEdition().year;
         const pastEditions = storedEditions
-            .filter((storedEdition) => storedEdition.year !== AppConfig.event_year && storedEdition.resultsFetchedAt !== null)
+            .filter((storedEdition) => storedEdition.year !== liveYear && storedEdition.resultsFetchedAt !== null)
             .map(buildPastEdition);
 
         const allEditions = [buildLiveEdition(), ...pastEditions].sort((first, second) => second.year - first.year);
@@ -43,7 +46,7 @@ export async function selectEditions(): Promise<editions> {
  */
 export async function selectEdition(year: number): Promise<edition> {
     try {
-        if (year === AppConfig.event_year) {
+        if (year === getLiveEdition().year) {
             return buildLiveEdition();
         }
 
@@ -84,9 +87,10 @@ export async function selectStoredEditionWithResults(year: number): Promise<stor
  * Store the live edition, or update its identifier and its name when it is already stored.
  *
  * The edition has to be stored before its results.
+ * @param liveEdition The live edition the results belong to.
  */
-export async function insertLiveEdition(): Promise<void> {
-    await Repository.insertEdition(AppConfig.event_year, AppConfig.event_id, AppConfig.event_name);
+export async function insertLiveEdition(liveEdition: liveEdition): Promise<void> {
+    await Repository.insertEdition(liveEdition.year, liveEdition.eventId, liveEdition.eventName);
 }
 
 /*========*/
@@ -94,10 +98,11 @@ export async function insertLiveEdition(): Promise<void> {
 /*========*/
 /**
  * Record when the results stored for the live edition were read from the timing system.
+ * @param liveEdition The live edition the results belong to.
  * @param resultsFetchedAt The date the stored results were read from the timing system.
  */
-export async function updateLiveEditionResultsFetchedAt(resultsFetchedAt: Date): Promise<void> {
-    await Repository.updateEditionResultsFetchedAt(AppConfig.event_year, resultsFetchedAt);
+export async function updateLiveEditionResultsFetchedAt(liveEdition: liveEdition, resultsFetchedAt: Date): Promise<void> {
+    await Repository.updateEditionResultsFetchedAt(liveEdition.year, resultsFetchedAt);
 }
 
 
@@ -128,10 +133,12 @@ async function selectStoredEditionsIfAvailable(): Promise<storedEdition[]> {
 }
 
 function buildLiveEdition(): edition {
+    const { year, eventId, eventName } = getLiveEdition();
+
     return editionSchema.parse({
-        year: AppConfig.event_year,
-        eventId: AppConfig.event_id,
-        name: AppConfig.event_name,
+        year: year,
+        eventId: eventId,
+        name: eventName,
         isLive: true,
     });
 }
